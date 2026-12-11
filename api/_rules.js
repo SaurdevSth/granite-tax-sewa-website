@@ -41,7 +41,10 @@ function sanitize(input) {
     agents.push({ id, name, role: String(a.role || "").trim().slice(0, 80), active: a.active !== false, hours, daysOff, calendarId });
   }
   if (!agents.length) throw new Error("Add at least one agent");
-  return { palette, agents };
+  let uploadUrl = String((input && input.uploadUrl) || "").trim().slice(0, 500);
+  try { const u = new URL(uploadUrl); if (u.protocol !== "https:") uploadUrl = ""; } catch { uploadUrl = ""; }
+  const uploadLabel = String((input && input.uploadLabel) || "").trim().slice(0, 40) || "Upload documents";
+  return { palette, agents, uploadUrl, uploadLabel };
 }
 
 async function getSettings() {

@@ -70,7 +70,7 @@ tr.cancelled td:last-child{text-decoration:none}
     <div class="tabs" role="group" aria-label="Sections">
       <button type="button" data-tab="bookings" aria-pressed="true">Bookings</button>
       <button type="button" data-tab="agents" aria-pressed="false">Agents and availability</button>
-      <button type="button" data-tab="colours" aria-pressed="false">Colours</button>
+      <button type="button" data-tab="colours" aria-pressed="false">Site settings</button>
     </div>
 
     <section id="tab-bookings">
@@ -87,6 +87,9 @@ tr.cancelled td:last-child{text-decoration:none}
     <section id="tab-colours" hidden>
       <div class="card"><h2>Website colours</h2><p class="muted">The colour scheme every visitor sees. Each one has its own dark mode.</p>
       <div class="pal" id="pal"></div></div>
+      <div class="card"><h2>Upload button</h2><p class="muted">Shows an upload button on the front page that opens this link in a new tab, for example your client portal or a Dropbox / Google Drive file request. Leave the link empty to hide the button.</p>
+        <div class="row" style="margin-top:12px"><label>Link (must start with https://)<input type="text" id="upUrl" inputmode="url" placeholder="https://..." maxlength="500"></label><label>Button text<input type="text" id="upLabel" maxlength="40" placeholder="Upload documents"></label></div>
+        <p class="msg bad" id="upErr"></p></div>
     </section>
   </div>
 </main>
@@ -118,7 +121,7 @@ async function load(){
   const j=await api({action:"load"});S=j.settings;CAL=j.calendar||CAL;dirty=false;
   $("#calStatus").innerHTML=CAL.connected&&CAL.defaultCalendar?`Google Calendar connected: new bookings go into <b>${esc(CAL.defaultCalendar)}</b> with reminders 30 minutes and 1 day before.`:CAL.connected?"Google Calendar key is set, but GOOGLE_CALENDAR_ID is missing.":"Google Calendar isn't connected yet (see SETUP.md).";
   $("#login").hidden=true;$("#app").hidden=false;$("#bar").hidden=false;$("#logout").hidden=false;msg("");
-  renderBookings(j.bookings);renderAgents();renderPal()}
+  renderBookings(j.bookings);renderAgents();renderPal();renderUpload()}
 
 function renderBookings(list){
   const names=Object.fromEntries(S.agents.map(a=>[a.id,a.name]));
@@ -135,6 +138,7 @@ function renderAgents(){
     <div class="chips">${a.daysOff.slice().sort().map(d=>`<span class="chip">${esc(new Date(d+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"}))}<button type="button" data-deloff="${esc(d)}" aria-label="Remove ${esc(d)}">×</button></span>`).join("")||'<span class="muted">None</span>'}</div></div>
   </div>`).join("")}
 
+function renderUpload(){$("#upUrl").value=S.uploadUrl||"";$("#upLabel").value=S.uploadLabel&&S.uploadLabel!=="Upload documents"?S.uploadLabel:""}
 function renderPal(){
   $("#pal").innerHTML=PALS.map(([id,n,a,b])=>`<label><input type="radio" name="pal" value="${id}" ${S.palette===id?"checked":""} style="width:20px;min-height:0"><span class="sw" style="background:linear-gradient(135deg,${a} 55%,${b} 55%)"></span><span>${n}<br><a class="muted" href="/?palette=${id}" target="_blank" rel="noopener">Preview</a></span></label>`).join("")}
 
@@ -160,6 +164,8 @@ $("#agents").addEventListener("click",e=>{const c=e.target.closest("[data-i]");i
     S.agents.splice(+t.dataset.remove,1);renderAgents();markDirty()}});
 $("#addAgent").addEventListener("click",()=>{S.agents.push({id:"",name:"",role:"",calendarId:"",active:true,daysOff:[],hours:{0:null,1:[9,17],2:[9,17],3:[9,17],4:[9,17],5:[9,17],6:null}});renderAgents();markDirty();
   const cards=document.querySelectorAll("#agents .card");cards[cards.length-1].scrollIntoView({block:"center"});cards[cards.length-1].querySelector("[data-f=name]").focus()});
+$("#upUrl").addEventListener("input",e=>{S.uploadUrl=e.target.value.trim();$("#upErr").textContent=S.uploadUrl&&!/^https:\/\/\S+\.\S+/.test(S.uploadUrl)?"The link must start with https://":"";markDirty()});
+$("#upLabel").addEventListener("input",e=>{S.uploadLabel=e.target.value;markDirty()});
 $("#pal").addEventListener("change",e=>{if(e.target.name==="pal"){S.palette=e.target.value;markDirty()}});
 
 $("#bookings").addEventListener("click",async e=>{const t=e.target.closest("[data-cancel]");if(!t)return;
@@ -169,8 +175,9 @@ $("#bookings").addEventListener("click",async e=>{const t=e.target.closest("[dat
 $("#save").addEventListener("click",async()=>{
   for(const a of S.agents){if(!a.name.trim()){msg("Every agent needs a name.","bad");return}
     for(let d=0;d<7;d++){const h=a.hours[d];if(h&&h[1]<=h[0]){msg(`${a.name}: ${DAYN[d]} closes before it opens.`,"bad");return}}}
+  if(S.uploadUrl&&!/^https:\/\/\S+\.\S+/.test(S.uploadUrl)){msg("The upload link must start with https://","bad");return}
   const b=$("#save");b.disabled=true;msg("Saving...");
-  try{const j=await api({action:"save",settings:S});S=j.settings;dirty=false;renderAgents();renderPal();msg("Saved. The website is updated.","ok")}
+  try{const j=await api({action:"save",settings:S});S=j.settings;dirty=false;renderAgents();renderPal();renderUpload();msg("Saved. The website is updated.","ok")}
   catch(err){msg(err.message,"bad")}finally{b.disabled=false}});
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
 if(pw)load().then(()=>{const t=location.hash.slice(1);if(["agents","colours"].includes(t))document.querySelector(`[data-tab=${t}]`).click()}).catch(e=>{if(e.message!=="auth"){$("#loginErr").textContent=e.message}});

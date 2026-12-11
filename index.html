@@ -34,6 +34,7 @@
 --sky1:#e3f2ef;--sky2:#c9e7e1;--sun1:#fff0d6;--sun2:#f6c88a;--h1a:#f0cbb5;--h1b:#e6b499;--h2a:#d68f6c;--h2b:#c4714d;--h3a:#a14a33;--h3b:#7d3725;--h4:#5e2a1d}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{scroll-padding-top:80px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 a{color:inherit}
@@ -208,7 +209,7 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
     <p class="eyebrow">Tax preparation and consultations</p>
     <h1>Clear, careful tax help from an IRS Enrolled Agent.</h1>
     <p class="lede">Granite Tax Sewa prepares year-end returns and offers one-on-one consultations for individuals, families, self-employed people, businesses, trusts, corporations and nonprofit organizations. We explain every step, so you leave knowing exactly where you stand.</p>
-    <div class="cta"><a class="btn" href="#book">Book an appointment <span class="arr">→</span></a><a class="btn ghost" href="#services">View services</a></div>
+    <div class="cta"><a class="btn" href="#book">Book an appointment <span class="arr">→</span></a><a class="btn ghost" id="uploadBtn" href="#" target="_blank" rel="noopener" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg><span>Upload documents</span></a><a class="btn ghost" href="#services">View services</a></div>
     <p class="taxday"><span class="dot"></span><span>Tax Day is <b id="tdDate">April 15</b>, <b id="tdDays">soon</b>.</span></p>
   </div>
   <div class="art">
@@ -479,6 +480,7 @@ if(MODE==="cal"){ // Sachet's Cal.com calendar replaces the built-in form
 }else if(MODE==="email"){render();
   fetch(CONFIG.settingsEndpoint,{cache:"no-store"}).then(r=>r.json()).then(j=>{
     if(j.palette&&!new URLSearchParams(location.search).get("palette"))root.dataset.palette=j.palette;
+    if(typeof j.uploadUrl==="string"&&/^https:\/\//.test(j.uploadUrl)){const u=$("#uploadBtn");u.href=j.uploadUrl;u.querySelector("span").textContent=j.uploadLabel||"Upload documents";u.hidden=false}
     if(Array.isArray(j.agents)&&j.agents.length){AGENTS=j.agents;if(!AGENTS.some(a=>a.id===st.agent))st.agent=AGENTS[0].id}
     render();loadBusy()}).catch(()=>{});
   setInterval(loadBusy,60000)}
