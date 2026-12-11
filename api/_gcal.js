@@ -26,7 +26,7 @@ async function token() {
   if (cached && cached.exp > Date.now() + 60000) return cached.token;
   const k = key(), now = Math.floor(Date.now() / 1000);
   const unsigned = b64u(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." + b64u(JSON.stringify({
-    iss: k.client_email, scope: "https://www.googleapis.com/auth/calendar.events",
+    iss: k.client_email, scope: "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.freebusy",
     aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600
   }));
   const sig = crypto.createSign("RSA-SHA256").update(unsigned).sign(k.private_key);
@@ -80,6 +80,39 @@ async function deleteEvent(b) {
   if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error("gcal delete: " + r.status);
 }
 
+// Busy times in the calendar (events marked Busy, including ones added by hand),
+// as office-local 30-minute blocks: [{day:"2027-01-16", time:13.5, len:0.5}]
+const fbCache = new Map(); // calendarId -> { at, blocks }
+function localParts(ms) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: TZ(), year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, time: Number(p.hour) + Number(p.minute) / 60 };
+}
+async function busyBlocks(agent, days = 63, maxAgeMs = 30000) {
+  const cal = calFor(agent);
+  if (!configured() || !cal) return [];
+  const hit = fbCache.get(cal);
+  if (hit && Date.now() - hit.at < maxAgeMs) return hit.blocks;
+  const timeMin = new Date(Date.now() - 864e5).toISOString(), timeMax = new Date(Date.now() + days * 864e5).toISOString();
+  const r = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
+    method: "POST", headers: { Authorization: "Bearer " + (await token()), "Content-Type": "application/json" },
+    body: JSON.stringify({ timeMin, timeMax, items: [{ id: cal }] })
+  });
+  const j = await r.json().catch(() => ({}));
+  const c = j.calendars && j.calendars[cal];
+  if (!r.ok || !c || (c.errors && c.errors.length)) throw new Error("gcal freebusy: " + r.status + " " + JSON.stringify((c && c.errors) || j.error || ""));
+  const seen = new Set(), blocks = [], STEP = 18e5;
+  for (const b of c.busy || []) {
+    const s = Date.parse(b.start), e = Date.parse(b.end);
+    for (let t = Math.floor(s / STEP) * STEP; t < e && blocks.length < 5000; t += STEP) {
+      const l = localParts(t), k = l.day + "|" + l.time;
+      if (!seen.has(k)) { seen.add(k); blocks.push({ day: l.day, time: Math.floor(l.time * 2) / 2, len: 0.5 }); }
+    }
+  }
+  fbCache.set(cal, { at: Date.now(), blocks });
+  return blocks;
+}
+
 // why calendar sync is off, for the admin page and booking response (no secrets)
 function issue() {
   if (!process.env.GOOGLE_SERVICE_ACCOUNT_KEY) return "GOOGLE_SERVICE_ACCOUNT_KEY is not set";
@@ -87,4 +120,4 @@ function issue() {
   if (!process.env.GOOGLE_CALENDAR_ID) return "GOOGLE_CALENDAR_ID is not set";
   return "";
 }
-module.exports = { configured, createEvent, deleteEvent, issue, _local: local };
+module.exports = { configured, createEvent, deleteEvent, issue, busyBlocks, _localParts: localParts, _local: local };

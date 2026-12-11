@@ -33,6 +33,10 @@ module.exports = async (req, res) => {
   const when = fmtDay(day) + " at " + fmtTime(time);
   const rec = { ref, agent, serviceId: b.serviceId, service: svc.name, day, time, len, when, name, email, phone, note, video: !!b.video, created: new Date().toISOString(), status: "booked" };
 
+  try { // already busy in the agent's Google Calendar (events added by hand too)? Fresh check, no cache.
+    const cal = await gcal.busyBlocks(ag, 63, 0);
+    if (cal.some(x => x.day === day && x.time < time + len && time < x.time + x.len)) return res.status(409).json({ ok: false, taken: true });
+  } catch (e) { console.error("freebusy check failed", e && e.message); }
   try {
     if (!(await store.reserve(agent, day, time, len, ref))) return res.status(409).json({ ok: false, taken: true });
     await store.saveBooking(rec);
