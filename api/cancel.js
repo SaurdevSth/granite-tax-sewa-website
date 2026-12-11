@@ -2,6 +2,7 @@
 // GET shows the booking and a Cancel button; only the POST from that button cancels,
 // so email link scanners can't cancel anything by opening the link.
 const store = require("./_store");
+const cancelBooking = require("./_cancel");
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const page = (title, body) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
@@ -22,11 +23,9 @@ module.exports = async (req, res) => {
   if (b.status === "cancelled") return res.status(200).send(page("Already cancelled", `<h1>Already cancelled</h1>${details}<p>This time is open on the website again.</p>`));
   if (req.method === "POST") {
     try {
-      await store.release(b.agent, b.day, b.time, b.len, b.ref);
-      b.status = "cancelled"; b.cancelled = new Date().toISOString();
-      await store.saveBooking(b);
+      await cancelBooking(b);
     } catch (e) { return res.status(502).send(page("Try again", "<h1>Couldn't cancel</h1><p>Please try again in a minute.</p>")); }
-    return res.status(200).send(page("Cancelled", `<h1>Booking cancelled</h1>${details}<p>The time is open on the website again. Remember to let ${esc(b.name)} know (${esc(b.email)}, ${esc(b.phone)}).</p>`));
+    return res.status(200).send(page("Cancelled", `<h1>Booking cancelled</h1>${details}<p>The time is open on the website again${b.gcal ? (b.gcalDeleteFailed ? ", but the calendar event couldn't be removed, so please delete it in Google Calendar" : " and the calendar event was removed") : ""}. Remember to let ${esc(b.name)} know (${esc(b.email)}, ${esc(b.phone)}).</p>`));
   }
   return res.status(200).send(page("Cancel booking", `<h1>Cancel this booking?</h1>${details}<form method="post"><button type="submit">Cancel booking and free this time</button></form>`));
 };

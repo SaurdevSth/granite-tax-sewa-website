@@ -79,6 +79,7 @@ tr.cancelled td:last-child{text-decoration:none}
     </section>
 
     <section id="tab-agents" hidden>
+      <p class="muted" id="calStatus" style="margin:8px 0 0"></p>
       <div class="head" style="margin-top:8px"><div><h2>Agents and availability</h2><p class="muted">Set the weekly hours and days off for each agent. Customers can only book inside these hours.</p></div><button type="button" id="addAgent">Add agent</button></div>
       <div id="agents"></div>
     </section>
@@ -101,7 +102,7 @@ const fmtT=t=>{const H=Math.floor(t),M=t%1?"30":"00";return ((H+11)%12+1)+":"+M+
 const TIMES=[];for(let t=5;t<=22;t+=.5)TIMES.push(t);
 const timeSel=(v,k)=>`<select data-k="${k}" aria-label="${k==="s"?"Opens":"Closes"}">${TIMES.map(t=>`<option value="${t}" ${t===v?"selected":""}>${fmtT(t)}</option>`).join("")}</select>`;
 let pw="";try{pw=sessionStorage.getItem("gts-admin")||""}catch(e){}
-let S=null,dirty=false;
+let S=null,dirty=false,CAL={connected:false,defaultCalendar:""};
 
 async function api(body){
   const r=await fetch("/api/admin",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+pw},body:JSON.stringify(body)});
@@ -114,7 +115,8 @@ function msg(t,cls){const m=$("#msg");m.textContent=t;m.className="msg "+(cls||"
 function markDirty(){dirty=true;msg("Unsaved changes","")}
 
 async function load(){
-  const j=await api({action:"load"});S=j.settings;dirty=false;
+  const j=await api({action:"load"});S=j.settings;CAL=j.calendar||CAL;dirty=false;
+  $("#calStatus").innerHTML=CAL.connected&&CAL.defaultCalendar?`Google Calendar connected: new bookings go into <b>${esc(CAL.defaultCalendar)}</b> with reminders 30 minutes and 1 day before.`:CAL.connected?"Google Calendar key is set, but GOOGLE_CALENDAR_ID is missing.":"Google Calendar isn't connected yet (see SETUP.md).";
   $("#login").hidden=true;$("#app").hidden=false;$("#bar").hidden=false;$("#logout").hidden=false;msg("");
   renderBookings(j.bookings);renderAgents();renderPal()}
 
@@ -126,7 +128,8 @@ function renderBookings(list){
 function renderAgents(){
   $("#agents").innerHTML=S.agents.map((a,i)=>`<div class="card" data-i="${i}">
     <div class="head"><h3>${esc(a.name||"New agent")}</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="chk"><input type="checkbox" data-f="active" ${a.active?"checked":""}>Taking bookings</label>${S.agents.length>1?`<button type="button" class="danger" data-remove="${i}">Remove</button>`:""}</div></div>
-    <div class="row" style="margin-top:12px"><label>Name<input type="text" data-f="name" value="${esc(a.name)}" maxlength="60"></label><label>Title<input type="text" data-f="role" value="${esc(a.role||"")}" maxlength="80" placeholder="e.g. Tax preparer"></label></div>
+    <div class="row" style="margin-top:12px"><label>Name<input type="text" data-f="name" value="${esc(a.name)}" maxlength="60"></label><label>Title<input type="text" data-f="role" value="${esc(a.role||"")}" maxlength="80" placeholder="e.g. Tax preparer"></label>
+    <label>Google Calendar for bookings<input type="text" data-f="calendarId" value="${esc(a.calendarId||"")}" maxlength="200" placeholder="${esc(CAL.defaultCalendar||"e.g. name@gmail.com")}" inputmode="email"><span class="muted" style="font-weight:400">Leave empty to use ${CAL.defaultCalendar?esc(CAL.defaultCalendar):"the main calendar"}. The calendar must be shared with the site's service account.</span></label></div>
     <div class="week">${DAYN.map((n,d)=>{const h=a.hours[d];return `<div class="day ${h?"":"closed"}" data-d="${d}"><label class="chk"><input type="checkbox" data-open ${h?"checked":""}>${n}</label><div class="times">${timeSel(h?h[0]:9,"s")}<span>to</span>${timeSel(h?h[1]:17,"e")}</div><span></span></div>`}).join("")}</div>
     <div style="margin-top:14px"><label>Days off<span class="muted" style="font-weight:400"> (holidays, leave)</span></label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><input type="date" data-offin><button type="button" class="ghost" data-addoff>Add day off</button></div>
     <div class="chips">${a.daysOff.slice().sort().map(d=>`<span class="chip">${esc(new Date(d+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"}))}<button type="button" data-deloff="${esc(d)}" aria-label="Remove ${esc(d)}">×</button></span>`).join("")||'<span class="muted">None</span>'}</div></div>
@@ -143,7 +146,7 @@ document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.cl
 $("#reload").addEventListener("click",()=>{if(dirty){msg("Save or undo your changes first, then refresh.","bad");return}load().catch(e=>msg(e.message,"bad"))});
 
 $("#agents").addEventListener("input",e=>{const c=e.target.closest("[data-i]");if(!c)return;const a=S.agents[+c.dataset.i],t=e.target;
-  if(t.dataset.f==="name"||t.dataset.f==="role"){a[t.dataset.f]=t.value;if(t.dataset.f==="name")c.querySelector("h3").textContent=t.value||"New agent"}
+  if(t.dataset.f==="name"||t.dataset.f==="role"||t.dataset.f==="calendarId"){a[t.dataset.f]=t.value;if(t.dataset.f==="name")c.querySelector("h3").textContent=t.value||"New agent"}
   else if(t.dataset.f==="active")a.active=t.checked;
   else if(t.closest("[data-d]")){const row=t.closest("[data-d]"),d=+row.dataset.d;
     if(t.hasAttribute("data-open")){a.hours[d]=t.checked?[+row.querySelector('[data-k=s]').value,+row.querySelector('[data-k=e]').value]:null;row.classList.toggle("closed",!t.checked)}
@@ -155,7 +158,7 @@ $("#agents").addEventListener("click",e=>{const c=e.target.closest("[data-i]");i
   else if(t.matches("[data-deloff]")){a.daysOff=a.daysOff.filter(x=>x!==t.dataset.deloff);renderAgents();markDirty()}
   else if(t.matches("[data-remove]")){if(!t.classList.contains("sure")){t.classList.add("sure");t.textContent="Click again to remove";setTimeout(()=>{t.classList.remove("sure");t.textContent="Remove"},4000);return}
     S.agents.splice(+t.dataset.remove,1);renderAgents();markDirty()}});
-$("#addAgent").addEventListener("click",()=>{S.agents.push({id:"",name:"",role:"",active:true,daysOff:[],hours:{0:null,1:[9,17],2:[9,17],3:[9,17],4:[9,17],5:[9,17],6:null}});renderAgents();markDirty();
+$("#addAgent").addEventListener("click",()=>{S.agents.push({id:"",name:"",role:"",calendarId:"",active:true,daysOff:[],hours:{0:null,1:[9,17],2:[9,17],3:[9,17],4:[9,17],5:[9,17],6:null}});renderAgents();markDirty();
   const cards=document.querySelectorAll("#agents .card");cards[cards.length-1].scrollIntoView({block:"center"});cards[cards.length-1].querySelector("[data-f=name]").focus()});
 $("#pal").addEventListener("change",e=>{if(e.target.name==="pal"){S.palette=e.target.value;markDirty()}});
 

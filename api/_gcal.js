@@ -1,0 +1,83 @@
+// Google Calendar sync through a service account (no extra packages).
+// Vercel environment variables:
+//   GOOGLE_SERVICE_ACCOUNT_KEY  the service account's JSON key file contents (or the same, base64-encoded)
+//   GOOGLE_CALENDAR_ID          the calendar to write to, e.g. granitetaxsewa@gmail.com
+//                               (an agent can have their own calendar in /admin.html)
+//   OFFICE_TZ                   optional, defaults to America/New_York
+// The calendar must be shared with the service account's email with "Make changes to events".
+const crypto = require("crypto");
+
+const TZ = () => process.env.OFFICE_TZ || "America/New_York";
+let cached = null; // { token, exp }
+
+function key() {
+  const raw = process.env.GOOGLE_SERVICE_ACCOUNT_KEY;
+  if (!raw) return null;
+  try {
+    const txt = raw.trim().startsWith("{") ? raw : Buffer.from(raw, "base64").toString("utf8");
+    const k = JSON.parse(txt);
+    return k.client_email && k.private_key ? k : null;
+  } catch { return null; }
+}
+const configured = () => !!key();
+const b64u = b => Buffer.from(b).toString("base64").replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+
+async function token() {
+  if (cached && cached.exp > Date.now() + 60000) return cached.token;
+  const k = key(), now = Math.floor(Date.now() / 1000);
+  const unsigned = b64u(JSON.stringify({ alg: "RS256", typ: "JWT" })) + "." + b64u(JSON.stringify({
+    iss: k.client_email, scope: "https://www.googleapis.com/auth/calendar.events",
+    aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600
+  }));
+  const sig = crypto.createSign("RSA-SHA256").update(unsigned).sign(k.private_key);
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: unsigned + "." + b64u(sig) })
+  });
+  const j = await r.json();
+  if (!r.ok || !j.access_token) throw new Error("gcal token: " + (j.error_description || j.error || r.status));
+  cached = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return cached.token;
+}
+
+const pad = n => String(n).padStart(2, "0");
+function local(day, hours) { // "2027-01-09", 13.5 -> "2027-01-09T13:30:00"
+  const H = Math.floor(hours), M = Math.round((hours - H) * 60);
+  return `${day}T${pad(H)}:${pad(M)}:00`;
+}
+const calFor = agent => (agent && agent.calendarId) || process.env.GOOGLE_CALENDAR_ID || "";
+
+// returns { calendarId, eventId } or null when calendar sync isn't set up
+async function createEvent(b, agent, office) {
+  const cal = calFor(agent);
+  if (!configured() || !cal) return null;
+  const body = {
+    summary: `${b.service}: ${b.name}`,
+    location: b.video ? "Video call" : (office || ""),
+    description: [
+      `Booked on the website. Reference ${b.ref}`, ``,
+      `With: ${agent ? agent.name : ""}`, `Service: ${b.service}`, `Meeting: ${b.video ? "Video call" : "In person"}`, ``,
+      `Client: ${b.name}`, `Phone: ${b.phone}`, `Email: ${b.email}`, `Notes: ${b.note || "-"}`
+    ].join("\n"),
+    start: { dateTime: local(b.day, b.time), timeZone: TZ() },
+    end: { dateTime: local(b.day, b.time + b.len), timeZone: TZ() },
+    reminders: { useDefault: false, overrides: [{ method: "popup", minutes: 30 }, { method: "email", minutes: 1440 }] },
+    extendedProperties: { private: { gtsRef: b.ref } }
+  };
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events`, {
+    method: "POST", headers: { Authorization: "Bearer " + (await token()), "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("gcal insert: " + r.status + " " + ((j.error && j.error.message) || ""));
+  return { calendarId: cal, eventId: j.id };
+}
+
+async function deleteEvent(b) {
+  if (!configured() || !b || !b.gcal || !b.gcal.eventId) return;
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(b.gcal.calendarId)}/events/${encodeURIComponent(b.gcal.eventId)}`, {
+    method: "DELETE", headers: { Authorization: "Bearer " + (await token()) }
+  });
+  if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error("gcal delete: " + r.status);
+}
+
+module.exports = { configured, createEvent, deleteEvent, _local: local };

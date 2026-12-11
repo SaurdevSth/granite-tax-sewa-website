@@ -3,6 +3,8 @@
 const crypto = require("crypto");
 const store = require("./_store");
 const { getSettings, saveSettings } = require("./_rules");
+const cancelBooking = require("./_cancel");
+const gcal = require("./_gcal");
 
 function passOk(given) {
   const want = process.env.ADMIN_PASSWORD || "";
@@ -36,14 +38,10 @@ module.exports = async (req, res) => {
     if (b.action === "cancel") {
       const bk = await store.getBooking(String(b.ref || ""));
       if (!bk) return res.status(404).json({ ok: false, error: "Booking not found." });
-      if (bk.status !== "cancelled") {
-        await store.release(bk.agent, bk.day, bk.time, bk.len, bk.ref);
-        bk.status = "cancelled"; bk.cancelled = new Date().toISOString();
-        await store.saveBooking(bk);
-      }
+      await cancelBooking(bk);
       return res.status(200).json({ ok: true, booking: bk });
     }
-    return res.status(200).json({ ok: true, settings: await getSettings(), bookings: await store.listBookings() });
+    return res.status(200).json({ ok: true, settings: await getSettings(), bookings: await store.listBookings(), calendar: { connected: gcal.configured(), defaultCalendar: process.env.GOOGLE_CALENDAR_ID || "" } });
   } catch (e) {
     console.error("admin failed", e && e.message);
     return res.status(e.message && e.message.startsWith("redis") ? 502 : 400).json({ ok: false, error: e.message.startsWith("redis") ? "Storage error, please try again." : e.message });

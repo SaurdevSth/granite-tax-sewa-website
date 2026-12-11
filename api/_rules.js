@@ -36,7 +36,9 @@ function sanitize(input) {
       hours[d] = Array.isArray(h) && isHalf(h[0]) && isHalf(h[1]) && h[0] >= 5 && h[1] <= 22 && h[1] - h[0] >= 0.5 ? [h[0], h[1]] : null;
     }
     const daysOff = (Array.isArray(a.daysOff) ? a.daysOff : []).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x)).slice(0, 200);
-    agents.push({ id, name, role: String(a.role || "").trim().slice(0, 80), active: a.active !== false, hours, daysOff });
+    const cal = String(a.calendarId || "").trim().slice(0, 200);
+    const calendarId = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cal) ? cal : "";
+    agents.push({ id, name, role: String(a.role || "").trim().slice(0, 80), active: a.active !== false, hours, daysOff, calendarId });
   }
   if (!agents.length) throw new Error("Add at least one agent");
   return { palette, agents };

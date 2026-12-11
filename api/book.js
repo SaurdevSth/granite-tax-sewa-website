@@ -2,6 +2,7 @@
 // then emails the office and the customer through Spacemail. See SETUP.md.
 const store = require("./_store");
 const mail = require("./_mail");
+const gcal = require("./_gcal");
 const { SERVICES, getSettings, checkSlot } = require("./_rules");
 
 const clean = (v, max = 300) => String(v == null ? "" : v).replace(/[\r\n]+/g, " ").trim().slice(0, max);
@@ -58,6 +59,10 @@ module.exports = async (req, res) => {
     try { await store.release(agent, day, time, len, ref); await store.deleteBooking(ref); } catch (_) {}
     return res.status(502).json({ ok: false, error: "send_failed" });
   }
+  try { // put it straight into the agent's Google Calendar (if set up); never blocks the booking
+    const ev = await gcal.createEvent(rec, ag, process.env.OFFICE_ADDRESS || "1100 Hooksett Rd, Suite 102-3, Hooksett, NH 03106");
+    if (ev) { rec.gcal = ev; await store.saveBooking(rec); }
+  } catch (e) { console.error("calendar insert failed", e && e.message); }
   try {
     await t.sendMail({
       from, to: { name, address: email }, replyTo: office,

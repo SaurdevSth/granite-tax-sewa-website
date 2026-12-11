@@ -32,3 +32,20 @@ Passwords live only in Vercel, never in the code or on GitHub.
 - **Colours:** pick the scheme every visitor sees.
 
 Services and their lengths are set in `index.html` (`SERVICES`) and `api/_rules.js`; keep the two the same.
+
+## Google Calendar (bookings go straight into Sachet's calendar)
+
+Each booking becomes an event in `granitetaxsewa@gmail.com`'s calendar, with the client's details and reminders 30 minutes (pop-up) and 1 day (email) before. Cancelling from the email link or /admin.html removes the event. If the calendar is ever disconnected, bookings and emails still work; events just stop appearing.
+
+Do steps 1 to 4 signed in as **granitetaxsewa@gmail.com**. A computer is easiest.
+
+1. **Create a project and turn on the Calendar API.** Open https://console.cloud.google.com/projectcreate, name it `granite-tax-sewa`, click Create. Then open https://console.cloud.google.com/apis/library/calendar-json.googleapis.com, check the new project is selected at the top, and click **Enable**.
+2. **Create the service account.** Open https://console.cloud.google.com/iam-admin/serviceaccounts, click **Create service account**, name it `website-bookings`, click **Done** (skip the optional steps). Copy its email; it looks like `website-bookings@granite-tax-sewa.iam.gserviceaccount.com`.
+3. **Download its key.** Click the service account → **Keys** → **Add key** → **Create new key** → **JSON** → Create. A `.json` file downloads. Keep it private and don't send it to anyone, including in chat.
+4. **Share the calendar with it.** Open https://calendar.google.com/calendar/u/0/r/settings, click the calendar under "Settings for my calendars" → **Share with specific people or groups** → **Add people**, paste the service account email, choose **Make changes to events**, Send.
+5. **Add it to Vercel.** Project → Settings → Environment Variables:
+   - `GOOGLE_SERVICE_ACCOUNT_KEY`: open the downloaded `.json` file in a text editor and paste **all** of it as the value.
+   - `GOOGLE_CALENDAR_ID`: `granitetaxsewa@gmail.com`
+6. **Redeploy** (Deployments → latest → Redeploy).
+
+/admin.html → Agents and availability shows "Google Calendar connected" once it works. Each agent can also have their own calendar there (share it with the same service account email).
