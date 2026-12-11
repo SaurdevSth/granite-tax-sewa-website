@@ -264,6 +264,7 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
         <label for="fEmail">Email<input id="fEmail" type="email" autocomplete="email" required><span class="err" id="eEmail"></span></label>
         <label for="fNote">Anything we should know? (optional)<textarea id="fNote" rows="3" placeholder="e.g. first time filing, married, self-employed"></textarea></label>
         <label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="checkbox" id="fVideo" style="width:20px;min-height:20px;margin:0;accent-color:var(--pri)">Meet by video call instead of in person</label>
+        <input id="fSite" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
         <p class="privacy">We only use your details to arrange your appointment. Please don't include Social Security numbers here.</p>
       </form>
     </div>
@@ -326,10 +327,10 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
 const CONFIG = {
   // How bookings are handled:
   //   "demo"  - saved in the visitor's browser only (for previewing)
-  //   "sheet" - sent to the Google Sheet booking script (see booking-backend/SETUP.md); set sheetUrl
+  //   "email" - emailed to your Spacemail inbox, and a confirmation to the customer (see SETUP.md)
   //   "cal"   - show Sachet's Cal.com calendar instead of the built-in form; set calLink
   booking: "demo",
-  sheetUrl: "",            // e.g. "https://script.google.com/macros/s/XXXX/exec"
+  endpoint: "/api/book",   // the email sender that ships with this site (api/book.js)
   calLink: "",             // e.g. "sachet-timalsina" or "sachet-timalsina/tax-return"
   palette: "spruce",       // default colours: "spruce", "himalaya" or "terracotta"
   showPalettePicker: true, // the round colour buttons at the bottom left; set false once a palette is chosen
@@ -402,7 +403,7 @@ if(CONFIG.showPalettePicker){pk.hidden=false;paintPicker();
   pk.addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(!b)return;root.dataset.palette=b.dataset.p;try{localStorage.setItem("gts-palette",b.dataset.p)}catch(_){}paintPicker()})}
 
 /* ===== booking ===== */
-const MODE=CONFIG.booking==="sheet"&&CONFIG.sheetUrl?"sheet":CONFIG.booking==="cal"&&CONFIG.calLink?"cal":"demo";
+const MODE=CONFIG.booking==="email"&&CONFIG.endpoint?"email":CONFIG.booking==="cal"&&CONFIG.calLink?"cal":"demo";
 const KEY="gts-bookings";
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return []}};
 const save=list=>{try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){}};
@@ -417,9 +418,6 @@ function slots(dayStr){
     const taken=bookings.some(b=>b.day===dayStr&&t<Number(b.time)+Number(b.len)&&Number(b.time)<t+len);
     out.push({t,off:taken||start<=now})}
   return out}
-async function loadBusy(){ // sheet mode: fetch times that are already booked
-  if(MODE!=="sheet")return;
-  try{const r=await fetch(CONFIG.sheetUrl+"?action=busy");const j=await r.json();if(Array.isArray(j.busy))bookings=j.busy.filter(b=>b&&typeof b.day==="string");render()}catch(e){}}
 function opt(on,inner,attr,cls="opt"){return `<button type="button" class="${cls}" ${attr} aria-pressed="${on}">${inner}</button>`}
 function render(){
   $("#services2").innerHTML=SERVICES.map(s=>opt(st.service===s.id,`<b>${esc(s.name)}</b><span>${s.mins} minutes</span>`,`data-s="${s.id}"`)).join("");
@@ -447,12 +445,10 @@ async function confirmBooking(){
   const v=check();if(!v){$("#form").scrollIntoView({block:"center"});$("#form input")?.focus();return}
   const sv=SERVICES.find(x=>x.id===st.service);
   const rec={ref:"GT-"+Math.random().toString(36).slice(2,7).toUpperCase(),service:sv.name,day:st.day,time:st.time,len:sv.mins/60,timeLabel:fmtTime(st.time),dayLabel:fmtDay(st.day),...v,note:$("#fNote").value.trim(),video:$("#fVideo").checked};
-  if(MODE==="sheet"){st.busy=true;renderSummary();
-    try{const r=await fetch(CONFIG.sheetUrl,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(rec)});const j=await r.json();
-      st.busy=false;
-      if(j.ok){rec.ref=String(j.ref||rec.ref)}
-      else{if(j.taken){bookings.push({day:rec.day,time:rec.time,len:rec.len});st.time=null;render();$("#eSubmit").textContent="Sorry, that time was just taken. Please pick another.";}else{renderSummary();$("#eSubmit").textContent="We couldn't save your booking. Please try again, or call us."}return}}
-    catch(e){st.busy=false;renderSummary();$("#eSubmit").textContent="We couldn't save your booking. Please try again, or call us.";return}}
+  if(MODE==="email"){st.busy=true;renderSummary();
+    try{const r=await fetch(CONFIG.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...rec,website:$("#fSite").value})});const j=await r.json().catch(()=>({}));
+      st.busy=false;if(!r.ok||!j.ok)throw 0;rec.ref=String(j.ref||rec.ref)}
+    catch(e){st.busy=false;renderSummary();$("#eSubmit").textContent="We couldn't send your booking. Please try again, or call us.";return}}
   bookings.push(rec);if(MODE==="demo")save(bookings);st.done=rec;$("#form").reset();render();$("#summary").scrollIntoView({block:"nearest"})}
 document.addEventListener("click",ev=>{
   const b=ev.target.closest("#book button");if(!b)return;
@@ -471,7 +467,7 @@ if(MODE==="cal"){ // Sachet's Cal.com calendar replaces the built-in form
   Cal("init",{origin:"https://cal.com"});
   Cal("inline",{elementOrSelector:"#calEmbed",calLink:CONFIG.calLink,layout:"month_view"});
   Cal("ui",{styles:{branding:{brandColor:getComputedStyle(root).getPropertyValue("--deep").trim()||"#2c5f5d"}},hideEventTypeDetails:false});
-}else{render();loadBusy()}
+}else{render()}
 }
 </script>
 </body>
