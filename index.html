@@ -284,11 +284,11 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
 </div></section>
 
 <section class="band about" id="about"><div class="wrap">
-  <div class="portrait reveal" aria-label="Photo of Sachet Timalsina goes here">ST<small>Photo coming soon</small></div>
+  <div class="portrait reveal" aria-label="Photo of Sachet Timilsina goes here">ST<small>Photo coming soon</small></div>
   <div class="reveal">
-    <span class="cred"><i><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>IRS Enrolled Agent</span>
-    <h2>Meet Sachet Timalsina, EA</h2>
-    <p class="lede">Sachet is an Enrolled Agent, the highest credential the IRS awards. Enrolled Agents are federally licensed tax practitioners who can represent taxpayers before the IRS.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="cred"><i><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>IRS Enrolled Agent</span><span class="cred"><i><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>Authorized IRS e-file Provider</span><span class="cred"><i><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>BSc in Accounting</span></div>
+    <h2>Meet Sachet Timilsina, EA</h2>
+    <p class="lede">Sachet is an Enrolled Agent, the highest credential the IRS awards, an Authorized IRS e-file Provider, and holds a BSc in Accounting. Enrolled Agents are federally licensed tax practitioners who can represent taxpayers before the IRS.</p>
     <p>Whether you are filing for the first time, managing side income, or holding an IRS letter you are unsure about, Sachet will sit down with you, sort it out, and explain what it means for you.</p>
     <ul class="ticks"><li>Year-end returns for individuals, families, businesses, trusts, corporations and nonprofits</li><li>Tax planning so April holds no surprises</li><li>Help with IRS notices and representation</li></ul>
     <p style="margin-top:26px"><a class="btn" href="#book">Book with Sachet <span class="arr">→</span></a></p>
@@ -303,11 +303,11 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
 <section class="band contact" id="contact" style="background:var(--mist)"><div class="wrap">
   <div class="head"><p class="eyebrow">Contact</p><h2>Visit or get in touch</h2></div>
   <div class="grid">
-    <div class="card"><h3>Office</h3><p>Street address<br>City, State ZIP</p></div>
-    <div class="card"><h3>Phone and email</h3><p>Phone: (000) 000-0000<br>Email: hello@yourdomain.com</p></div>
+    <div class="card"><h3>Office</h3><p>1100 Hooksett Rd, Suite 102-3<br>Hooksett, NH 03106<br><a href="https://www.google.com/maps/search/?api=1&amp;query=1100+Hooksett+Rd+Suite+102-3+Hooksett+NH+03106" target="_blank" rel="noopener">Get directions</a></p></div>
+    <div class="card"><h3>Phone and email</h3><p>Phone: <a href="tel:+14435093760">443-509-3760</a><br>Email: <a href="mailto:sachet@granitetaxsewa.com">sachet@granitetaxsewa.com</a></p></div>
     <div class="card"><h3>Hours</h3><p>Monday to Friday, 9 AM to 5 PM<br>Saturday, 10 AM to 2 PM<br>Longer hours January to April</p></div>
   </div>
-  <p class="note">Address, phone, email and hours above are placeholders until we have the real details.</p>
+  <p class="note">Appointment times can be booked online above. Hours shown are a guide.</p>
 </div></section>
 
 <footer><div class="wrap">
@@ -332,18 +332,18 @@ const CONFIG = {
   booking: "email",
   endpoint: "/api/book",   // saves the booking and sends the emails (api/book.js)
   busyEndpoint: "/api/busy", // times already booked, crossed out on the form (api/busy.js)
-  calLink: "",             // e.g. "sachet-timalsina" or "sachet-timalsina/tax-return"
+  calLink: "",             // e.g. "sachet-timilsina" or "sachet-timilsina/tax-return"
   settingsEndpoint: "/api/settings", // agents, hours, days off and colours set in /admin (email mode)
   palette: "spruce",       // colours for demo mode; in email mode they come from /admin
   showPalettePicker: true, // demo mode only: the round colour buttons at the bottom left
-  office: "Granite Tax Sewa office", // used in calendar invites
+  office: "1100 Hooksett Rd, Suite 102-3, Hooksett, NH 03106", // used in calendar invites
   slotMinutes: 60,
   daysAhead: 21,
   hours: { 1:[9,17], 2:[9,17], 3:[9,17], 4:[9,17], 5:[9,17], 6:[10,14] }, // 0=Sun closed
   taxDay: { month: 4, day: 15 }
 };
 // Used in demo mode. In email mode the agents and their hours come from /admin.
-let AGENTS = [{ id:"sachet", name:"Sachet Timalsina, EA", role:"IRS Enrolled Agent", hours:CONFIG.hours, daysOff:[] }];
+let AGENTS = [{ id:"sachet", name:"Sachet Timilsina, EA", role:"IRS Enrolled Agent", hours:CONFIG.hours, daysOff:[] }];
 const SERVICES = [
   { id:"return", name:"Year-end tax return", mins:60, desc:"Individual and family returns, W-2, 1099, credits and deductions." },
   { id:"business", name:"Self-employed and business", mins:90, desc:"Schedule C, LLCs, partnerships, bookkeeping review." },

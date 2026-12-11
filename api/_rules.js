@@ -13,7 +13,7 @@ const DAYS_AHEAD = 62;
 const STD = { 0: null, 1: [9, 17], 2: [9, 17], 3: [9, 17], 4: [9, 17], 5: [9, 17], 6: [10, 14] };
 const DEFAULTS = {
   palette: "spruce",
-  agents: [{ id: "sachet", name: "Sachet Timalsina, EA", role: "IRS Enrolled Agent", active: true, hours: STD, daysOff: [] }]
+  agents: [{ id: "sachet", name: "Sachet Timilsina, EA", role: "IRS Enrolled Agent", active: true, hours: STD, daysOff: [] }]
 };
 
 const isHalf = n => typeof n === "number" && isFinite(n) && n * 2 === Math.round(n * 2);
