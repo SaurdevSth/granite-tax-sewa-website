@@ -79,5 +79,5 @@ module.exports = async (req, res) => {
   } catch (e) {
     console.error("customer email failed", e && e.message); // booking stands; the office already has the alert
   }
-  return res.status(200).json({ ok: true, ref, calendar: !!rec.gcal, calendarIssue: calendarIssue || undefined, cancelUrl });
+  return res.status(200).json({ ok: true, ref, calendar: !!rec.gcal, cancelUrl });
 };
