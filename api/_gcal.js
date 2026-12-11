@@ -80,4 +80,11 @@ async function deleteEvent(b) {
   if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error("gcal delete: " + r.status);
 }
 
-module.exports = { configured, createEvent, deleteEvent, _local: local };
+// why calendar sync is off, for the admin page and booking response (no secrets)
+function issue() {
+  if (!process.env.GOOGLE_SERVICE_ACCOUNT_KEY) return "GOOGLE_SERVICE_ACCOUNT_KEY is not set";
+  if (!key()) return "GOOGLE_SERVICE_ACCOUNT_KEY could not be read (paste the whole JSON file)";
+  if (!process.env.GOOGLE_CALENDAR_ID) return "GOOGLE_CALENDAR_ID is not set";
+  return "";
+}
+module.exports = { configured, createEvent, deleteEvent, issue, _local: local };

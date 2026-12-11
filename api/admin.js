@@ -41,7 +41,7 @@ module.exports = async (req, res) => {
       await cancelBooking(bk);
       return res.status(200).json({ ok: true, booking: bk });
     }
-    return res.status(200).json({ ok: true, settings: await getSettings(), bookings: await store.listBookings(), calendar: { connected: gcal.configured(), defaultCalendar: process.env.GOOGLE_CALENDAR_ID || "" } });
+    return res.status(200).json({ ok: true, settings: await getSettings(), bookings: await store.listBookings(), calendar: { connected: gcal.configured(), issue: gcal.issue(), defaultCalendar: process.env.GOOGLE_CALENDAR_ID || "" } });
   } catch (e) {
     console.error("admin failed", e && e.message);
     return res.status(e.message && e.message.startsWith("redis") ? 502 : 400).json({ ok: false, error: e.message.startsWith("redis") ? "Storage error, please try again." : e.message });

@@ -59,10 +59,11 @@ module.exports = async (req, res) => {
     try { await store.release(agent, day, time, len, ref); await store.deleteBooking(ref); } catch (_) {}
     return res.status(502).json({ ok: false, error: "send_failed" });
   }
+  let calendarIssue = "";
   try { // put it straight into the agent's Google Calendar (if set up); never blocks the booking
     const ev = await gcal.createEvent(rec, ag, process.env.OFFICE_ADDRESS || "1100 Hooksett Rd, Suite 102-3, Hooksett, NH 03106");
-    if (ev) { rec.gcal = ev; await store.saveBooking(rec); }
-  } catch (e) { console.error("calendar insert failed", e && e.message); }
+    if (ev) { rec.gcal = ev; await store.saveBooking(rec); } else calendarIssue = gcal.issue();
+  } catch (e) { console.error("calendar insert failed", e && e.message); calendarIssue = String(e && e.message || "error").slice(0, 200); }
   try {
     await t.sendMail({
       from, to: { name, address: email }, replyTo: office,
@@ -78,5 +79,5 @@ module.exports = async (req, res) => {
   } catch (e) {
     console.error("customer email failed", e && e.message); // booking stands; the office already has the alert
   }
-  return res.status(200).json({ ok: true, ref, calendar: !!rec.gcal, cancelUrl });
+  return res.status(200).json({ ok: true, ref, calendar: !!rec.gcal, calendarIssue: calendarIssue || undefined, cancelUrl });
 };
