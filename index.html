@@ -251,7 +251,7 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
   <div class="head"><p class="eyebrow">Booking</p><h2>Book an appointment</h2><p class="lede">It takes about a minute. Pick a service and a time that suits you.</p></div>
   <div class="booker">
     <div id="steps">
-      <div class="who"><span class="av">ST</span><div><b>Sachet Timalsina, EA</b><span>IRS Enrolled Agent. Every appointment is with Sachet.</span></div></div>
+      <div id="agentStep"></div>
       <div class="step"><h3><span class="num">1</span>Choose a service</h3><div class="opts" id="services2"></div></div>
       <div class="step"><h3><span class="num">2</span>Pick a date and time</h3>
         <div class="days" id="days" aria-label="Available days"></div>
@@ -330,17 +330,20 @@ const CONFIG = {
   //   "email" - emailed to your Spacemail inbox, and a confirmation to the customer (see SETUP.md)
   //   "cal"   - show Sachet's Cal.com calendar instead of the built-in form; set calLink
   booking: "demo",
-  endpoint: "/api/book",   // the email sender that ships with this site (api/book.js)
+  endpoint: "/api/book",   // saves the booking and sends the emails (api/book.js)
+  busyEndpoint: "/api/busy", // times already booked, crossed out on the form (api/busy.js)
   calLink: "",             // e.g. "sachet-timalsina" or "sachet-timalsina/tax-return"
-  palette: "spruce",       // default colours: "spruce", "himalaya" or "terracotta"
-  showPalettePicker: true, // the round colour buttons at the bottom left; set false once a palette is chosen
+  settingsEndpoint: "/api/settings", // agents, hours, days off and colours set in /admin (email mode)
+  palette: "spruce",       // colours for demo mode; in email mode they come from /admin
+  showPalettePicker: true, // demo mode only: the round colour buttons at the bottom left
   office: "Granite Tax Sewa office", // used in calendar invites
   slotMinutes: 60,
   daysAhead: 21,
   hours: { 1:[9,17], 2:[9,17], 3:[9,17], 4:[9,17], 5:[9,17], 6:[10,14] }, // 0=Sun closed
   taxDay: { month: 4, day: 15 }
 };
-const AGENT = { id:"sachet", name:"Sachet Timalsina, EA" };
+// Used in demo mode. In email mode the agents and their hours come from /admin.
+let AGENTS = [{ id:"sachet", name:"Sachet Timalsina, EA", role:"IRS Enrolled Agent", hours:CONFIG.hours, daysOff:[] }];
 const SERVICES = [
   { id:"return", name:"Year-end tax return", mins:60, desc:"Individual and family returns, W-2, 1099, credits and deductions." },
   { id:"business", name:"Self-employed and business", mins:90, desc:"Schedule C, LLCs, partnerships, bookkeeping review." },
@@ -399,7 +402,7 @@ const root=document.documentElement;
 if(!root.dataset.palette)root.dataset.palette=CONFIG.palette;
 const pk=$("#picker");
 function paintPicker(){pk.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.p===root.dataset.palette))}
-if(CONFIG.showPalettePicker){pk.hidden=false;paintPicker();
+if(CONFIG.showPalettePicker&&CONFIG.booking!=="email"){pk.hidden=false;paintPicker();
   pk.addEventListener("click",e=>{const b=e.target.closest("[data-p]");if(!b)return;root.dataset.palette=b.dataset.p;try{localStorage.setItem("gts-palette",b.dataset.p)}catch(_){}paintPicker()})}
 
 /* ===== booking ===== */
@@ -408,18 +411,26 @@ const KEY="gts-bookings";
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return []}};
 const save=list=>{try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){}};
 let bookings=MODE==="demo"?load():[];
-const st={service:null,day:null,time:null,done:null,busy:false};
-function days(){const out=[],d=new Date();d.setHours(0,0,0,0);for(let i=0;out.length<CONFIG.daysAhead&&i<60;i++){const x=new Date(d);x.setDate(d.getDate()+i);const h=CONFIG.hours[x.getDay()];if(h&&!(i===0&&new Date().getHours()>=h[1]-1))out.push(x)}return out}
+const st={agent:AGENTS[0].id,service:null,day:null,time:null,done:null,busy:false};
+const AG=()=>AGENTS.find(a=>a.id===st.agent)||AGENTS[0];
+const hoursOn=(a,d)=>{const h=a.hours&&a.hours[d.getDay()];return h&&!(a.daysOff||[]).includes(ymd(d))?h:null};
+function days(){const out=[],d=new Date();d.setHours(0,0,0,0);for(let i=0;out.length<CONFIG.daysAhead&&i<60;i++){const x=new Date(d);x.setDate(d.getDate()+i);const h=hoursOn(AG(),x);if(h&&!(i===0&&new Date().getHours()>=h[1]-1))out.push(x)}return out}
 function slots(dayStr){
-  const [y,m,dd]=dayStr.split("-").map(Number),dt=new Date(y,m-1,dd),h=CONFIG.hours[dt.getDay()];if(!h)return [];
+  const [y,m,dd]=dayStr.split("-").map(Number),dt=new Date(y,m-1,dd),h=hoursOn(AG(),dt);if(!h)return [];
   const len=(SERVICES.find(s=>s.id===st.service)?.mins||60)/60,step=CONFIG.slotMinutes/60,now=new Date(),out=[];
   for(let t=h[0];t+len<=h[1]+1e-9;t+=step){
     const start=new Date(y,m-1,dd,Math.floor(t),Math.round((t%1)*60));
-    const taken=bookings.some(b=>b.day===dayStr&&t<Number(b.time)+Number(b.len)&&Number(b.time)<t+len);
+    const taken=bookings.some(b=>(!b.agent||b.agent===st.agent)&&b.day===dayStr&&t<Number(b.time)+Number(b.len)&&Number(b.time)<t+len);
     out.push({t,off:taken||start<=now})}
   return out}
+async function loadBusy(){ // email mode: cross out times other people have booked
+  if(MODE!=="email")return;
+  try{const r=await fetch(CONFIG.busyEndpoint+"?agent="+encodeURIComponent(st.agent),{cache:"no-store"});const j=await r.json();if(Array.isArray(j.busy)){bookings=j.busy.filter(b=>b&&typeof b.day==="string");render()}}catch(e){}}
 function opt(on,inner,attr,cls="opt"){return `<button type="button" class="${cls}" ${attr} aria-pressed="${on}">${inner}</button>`}
+const initials=n=>esc(n.replace(/,.*$/,"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,2).toUpperCase());
 function render(){
+  $("#agentStep").innerHTML=AGENTS.length===1?`<div class="who"><span class="av">${initials(AGENTS[0].name)}</span><div><b>${esc(AGENTS[0].name)}</b><span>${esc(AGENTS[0].role||"")}</span></div></div>`
+    :`<div class="step"><h3>Who would you like to meet?</h3><div class="opts">${AGENTS.map(a=>opt(st.agent===a.id,`<span class="av" style="background:var(--deep)">${initials(a.name)}</span><b>${esc(a.name)}</b><span>${esc(a.role||"")}</span>`,`data-a="${esc(a.id)}"`)).join("")}</div></div>`;
   $("#services2").innerHTML=SERVICES.map(s=>opt(st.service===s.id,`<b>${esc(s.name)}</b><span>${s.mins} minutes</span>`,`data-s="${s.id}"`)).join("");
   $("#days").innerHTML=days().map(d=>{const k=ymd(d);return opt(st.day===k,`<span>${d.toLocaleDateString(undefined,{weekday:"short"})}</span><br><b>${d.getDate()}</b><br><span>${d.toLocaleDateString(undefined,{month:"short"})}</span>`,`data-d="${k}"`,"opt day")}).join("");
   const ready=st.service&&st.day,sl=ready?slots(st.day):[];
@@ -428,14 +439,14 @@ function render(){
   renderSummary()}
 const gcal=b=>{const [y,m,d]=b.day.split("-").map(Number),s=new Date(y,m-1,d,Math.floor(b.time),Math.round((b.time%1)*60)),e=new Date(s.getTime()+b.len*36e5),
   f=x=>x.getFullYear()+pad(x.getMonth()+1)+pad(x.getDate())+"T"+pad(x.getHours())+pad(x.getMinutes())+"00";
-  return "https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(b.service+" with "+AGENT.name)+"&dates="+f(s)+"/"+f(e)+"&details="+encodeURIComponent("Reference "+b.ref+(b.video?". Video call, link to follow by email.":""))+"&location="+encodeURIComponent(b.video?"Video call":CONFIG.office)};
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(b.service+" with "+AG().name)+"&dates="+f(s)+"/"+f(e)+"&details="+encodeURIComponent("Reference "+b.ref+(b.video?". Video call, link to follow by email.":""))+"&location="+encodeURIComponent(b.video?"Video call":CONFIG.office)};
 function renderSummary(){
   const s=$("#summary"),soft='style="color:color-mix(in srgb,#fff 72%,var(--deep))"';
-  if(st.done){const b=st.done;s.innerHTML=`<div class="done"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#ffffff22"/><circle cx="32" cy="32" r="22" fill="#fff"/><path d="M22 33l7 7 13-14" style="stroke:var(--deep)" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3 style="margin:12px 0 6px">You're booked</h3><p style="margin:0" ${soft}>Reference</p><p class="ref">${esc(b.ref)}</p><p>${esc(b.service)} with ${esc(AGENT.name)}<br>${esc(fmtDay(b.day))} at ${fmtTime(b.time)}${b.video?"<br>By video call":""}</p>
+  if(st.done){const b=st.done;s.innerHTML=`<div class="done"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#ffffff22"/><circle cx="32" cy="32" r="22" fill="#fff"/><path d="M22 33l7 7 13-14" style="stroke:var(--deep)" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3 style="margin:12px 0 6px">You're booked</h3><p style="margin:0" ${soft}>Reference</p><p class="ref">${esc(b.ref)}</p><p>${esc(b.service)} with ${esc(AG().name)}<br>${esc(fmtDay(b.day))} at ${fmtTime(b.time)}${b.video?"<br>By video call":""}</p>
   <ul class="next"><li>${MODE==="demo"?"Demo mode: this booking is saved in this browser only.":"A confirmation email is on its way to "+esc(b.email)+"."}</li><li>Sachet may call or email you before the day if anything is needed.</li><li>Need to change it? Reply to the confirmation email or call the office with your reference.</li></ul>
   <a class="calbtn" href="${esc(gcal(b))}" target="_blank" rel="noopener">Add to Google Calendar →</a><button class="btn ghost" id="again" type="button">Book another</button></div>`;return}
   const sv=SERVICES.find(x=>x.id===st.service);
-  s.innerHTML=`<h3>Your appointment</h3><dl><dt>With</dt><dd>${esc(AGENT.name)}</dd><dt>Service</dt><dd>${sv?esc(sv.name):"Not chosen"}</dd><dt>Date</dt><dd>${st.day?esc(fmtDay(st.day)):"Not chosen"}</dd><dt>Time</dt><dd>${st.time!=null?fmtTime(st.time):"Not chosen"}</dd></dl><button class="btn" id="confirm" type="button" ${sv&&st.day&&st.time!=null&&!st.busy?"":"disabled"}>${st.busy?"Booking...":"Confirm booking"}</button><p class="err" id="eSubmit" style="color:#ffd9d9"></p>`}
+  s.innerHTML=`<h3>Your appointment</h3><dl><dt>With</dt><dd>${esc(AG().name)}</dd><dt>Service</dt><dd>${sv?esc(sv.name):"Not chosen"}</dd><dt>Date</dt><dd>${st.day?esc(fmtDay(st.day)):"Not chosen"}</dd><dt>Time</dt><dd>${st.time!=null?fmtTime(st.time):"Not chosen"}</dd></dl><button class="btn" id="confirm" type="button" ${sv&&st.day&&st.time!=null&&!st.busy?"":"disabled"}>${st.busy?"Booking...":"Confirm booking"}</button><p class="err" id="eSubmit" style="color:#ffd9d9"></p>`}
 function check(){
   const v={name:$("#fName").value.trim(),phone:$("#fPhone").value.trim(),email:$("#fEmail").value.trim()};
   const e={name:v.name.length<2?"Please enter your name.":"",phone:v.phone.replace(/\D/g,"").length<7?"Please enter a phone number we can reach you on.":"",email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)?"":"Please enter an email like name@example.com."};
@@ -444,15 +455,18 @@ function check(){
 async function confirmBooking(){
   const v=check();if(!v){$("#form").scrollIntoView({block:"center"});$("#form input")?.focus();return}
   const sv=SERVICES.find(x=>x.id===st.service);
-  const rec={ref:"GT-"+Math.random().toString(36).slice(2,7).toUpperCase(),service:sv.name,day:st.day,time:st.time,len:sv.mins/60,timeLabel:fmtTime(st.time),dayLabel:fmtDay(st.day),...v,note:$("#fNote").value.trim(),video:$("#fVideo").checked};
+  const rec={ref:"GT-"+Math.random().toString(36).slice(2,7).toUpperCase(),agent:st.agent,serviceId:sv.id,service:sv.name,day:st.day,time:st.time,len:sv.mins/60,timeLabel:fmtTime(st.time),dayLabel:fmtDay(st.day),...v,note:$("#fNote").value.trim(),video:$("#fVideo").checked};
   if(MODE==="email"){st.busy=true;renderSummary();
     try{const r=await fetch(CONFIG.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...rec,website:$("#fSite").value})});const j=await r.json().catch(()=>({}));
-      st.busy=false;if(!r.ok||!j.ok)throw 0;rec.ref=String(j.ref||rec.ref)}
+      st.busy=false;
+      if(j.taken){bookings.push({agent:rec.agent,day:rec.day,time:rec.time,len:rec.len});st.time=null;render();$("#eSubmit").textContent="Sorry, that time was just booked by someone else. Please pick another time.";loadBusy();return}
+      if(!r.ok||!j.ok)throw 0;rec.ref=String(j.ref||rec.ref)}
     catch(e){st.busy=false;renderSummary();$("#eSubmit").textContent="We couldn't send your booking. Please try again, or call us.";return}}
-  bookings.push(rec);if(MODE==="demo")save(bookings);st.done=rec;$("#form").reset();render();$("#summary").scrollIntoView({block:"nearest"})}
+  bookings.push({agent:rec.agent,day:rec.day,time:rec.time,len:rec.len,ref:rec.ref});if(MODE==="demo")save(bookings);st.done=rec;$("#form").reset();render();$("#summary").scrollIntoView({block:"nearest"})}
 document.addEventListener("click",ev=>{
   const b=ev.target.closest("#book button");if(!b)return;
-  if(b.dataset.s){st.service=b.dataset.s;st.time=null}
+  if(b.dataset.a){st.agent=b.dataset.a;st.time=null;if(!days().some(d=>ymd(d)===st.day))st.day=null;render();loadBusy();return}
+  else if(b.dataset.s){st.service=b.dataset.s;st.time=null}
   else if(b.dataset.d){st.day=b.dataset.d;st.time=null}
   else if(b.dataset.t){st.time=Number(b.dataset.t)}
   else if(b.id==="again"){st.done=null;st.time=null}
@@ -467,7 +481,13 @@ if(MODE==="cal"){ // Sachet's Cal.com calendar replaces the built-in form
   Cal("init",{origin:"https://cal.com"});
   Cal("inline",{elementOrSelector:"#calEmbed",calLink:CONFIG.calLink,layout:"month_view"});
   Cal("ui",{styles:{branding:{brandColor:getComputedStyle(root).getPropertyValue("--deep").trim()||"#2c5f5d"}},hideEventTypeDetails:false});
-}else{render()}
+}else if(MODE==="email"){render();
+  fetch(CONFIG.settingsEndpoint,{cache:"no-store"}).then(r=>r.json()).then(j=>{
+    if(j.palette&&!new URLSearchParams(location.search).get("palette"))root.dataset.palette=j.palette;
+    if(Array.isArray(j.agents)&&j.agents.length){AGENTS=j.agents;if(!AGENTS.some(a=>a.id===st.agent))st.agent=AGENTS[0].id}
+    render();loadBusy()}).catch(()=>{});
+  setInterval(loadBusy,60000)}
+else render()
 }
 </script>
 </body>

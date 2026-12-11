@@ -1,6 +1,7 @@
 # Granite Tax Sewa website
 
-Single-page site with appointment booking with Sachet Timalsina, EA. The page is `index.html`; edit the `CONFIG` and `SERVICES` lists near the bottom of its script.
+- `index.html`: the public site with booking.
+- `admin.html`: owner dashboard (bookings, agents and their hours, days off, colours). Protected by `ADMIN_PASSWORD`.
+- `api/`: Vercel functions. `book` (locks the time in Upstash Redis, emails via Spacemail), `busy`, `settings`, `admin`, `cancel`.
 
-- **Colours:** three palettes (`spruce`, `himalaya`, `terracotta`). Set `CONFIG.palette`, and set `showPalettePicker: false` to hide the switcher once one is chosen. `?palette=himalaya` in the URL previews one.
-- **Booking:** `CONFIG.booking` is `demo` (saved in the visitor's browser), `email` (sent to your Spacemail inbox by `api/book.js`) or `cal` (Cal.com). Email setup is in [SETUP.md](SETUP.md).
+`CONFIG.booking` in `index.html` is `demo` (saved in the visitor's browser, for previews) or `email` (the live setup). Setup steps: [SETUP.md](SETUP.md).

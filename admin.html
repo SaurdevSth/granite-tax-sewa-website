@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Granite Tax Sewa admin</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--pri:#2c5f5d;--bg:#f4f7f6;--card:#fff;--ink:#1d2b2e;--soft:#5b6b6e;--line:#dbe5e1;--bad:#b23b3b;--ok:#2f7a4f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif}
+header{background:var(--pri);color:#fff;padding:14px max(4vw,16px);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header b{font-size:18px;margin-right:auto}
+header a{color:#fff}
+main{max-width:980px;margin:0 auto;padding:20px max(4vw,16px) 120px}
+h2{font-size:22px;margin:0 0 4px}h3{font-size:17px;margin:0}
+.muted{color:var(--soft);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.tabs button{background:transparent;border:1px solid var(--line);color:var(--ink)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button,.btn{font:600 15px "Plus Jakarta Sans",sans-serif;min-height:44px;padding:9px 16px;border-radius:10px;border:1px solid transparent;background:var(--pri);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+button.danger{background:#fff;color:var(--bad);border-color:#e7c4c4}
+button.danger.sure{background:var(--bad);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+input,select{font:16px "Plus Jakarta Sans",sans-serif;padding:9px 10px;border:1.5px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);min-height:44px}
+input:focus,select:focus,button:focus-visible{outline:3px solid #8cc0b3;outline-offset:1px}
+label{font-weight:600;font-size:14px;display:block}
+label input[type=text],label input[type=password]{display:block;width:100%;margin-top:4px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.week{display:grid;gap:6px;margin-top:12px}
+.day{display:grid;grid-template-columns:110px auto 1fr;gap:10px;align-items:center}
+.day .times{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.day.closed .times{opacity:.35;pointer-events:none}
+.chk{display:flex;gap:8px;align-items:center;font-weight:600}
+.chk input{width:20px;height:20px;min-height:0;flex:none;accent-color:var(--pri)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{display:inline-flex;gap:6px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:99px;padding:4px 6px 4px 12px;font-size:14px}
+.chip button{min-height:28px;padding:0 9px;background:transparent;color:var(--soft);border:0}
+.head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.pal{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:12px}
+.pal label{border:2px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;display:flex;gap:12px;align-items:center}
+.pal label:has(input:checked){border-color:var(--ink)}
+.sw{width:48px;height:48px;border-radius:12px;flex:none}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;color:var(--soft);font-weight:600;font-size:13px;padding:8px}
+td{padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
+tr.cancelled td{color:var(--soft);text-decoration:line-through}
+tr.cancelled td:last-child{text-decoration:none}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:12px max(4vw,16px);display:flex;gap:12px;align-items:center;justify-content:flex-end}
+.msg{font-weight:600;font-size:14px;margin-right:auto}.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
+#login{max-width:420px;margin:12vh auto}
+@media(max-width:640px){.day{grid-template-columns:1fr}table thead{display:none}table tr{display:grid;padding:8px 0;border-top:1px solid var(--line)}table td{border:0;padding:3px 0}}
+</style>
+</head>
+<body>
+<header><b>Granite Tax Sewa admin</b><a href="/" target="_blank" rel="noopener">View site</a><button class="ghost" id="logout" hidden>Sign out</button></header>
+<main>
+  <form class="card" id="login">
+    <h2>Sign in</h2>
+    <p class="muted">Use the admin password you set in Vercel (ADMIN_PASSWORD).</p>
+    <label>Password<input type="password" id="pw" autocomplete="current-password" required></label>
+    <p class="msg bad" id="loginErr"></p>
+    <button type="submit">Sign in</button>
+  </form>
+
+  <div id="app" hidden>
+    <div class="tabs" role="group" aria-label="Sections">
+      <button type="button" data-tab="bookings" aria-pressed="true">Bookings</button>
+      <button type="button" data-tab="agents" aria-pressed="false">Agents and availability</button>
+      <button type="button" data-tab="colours" aria-pressed="false">Colours</button>
+    </div>
+
+    <section id="tab-bookings">
+      <div class="card"><div class="head"><div><h2>Upcoming bookings</h2><p class="muted">Cancelling frees the time on the website. Let the customer know yourself.</p></div><button class="ghost" id="reload" type="button">Refresh</button></div>
+      <div id="bookings"></div></div>
+    </section>
+
+    <section id="tab-agents" hidden>
+      <div class="head" style="margin-top:8px"><div><h2>Agents and availability</h2><p class="muted">Set the weekly hours and days off for each agent. Customers can only book inside these hours.</p></div><button type="button" id="addAgent">Add agent</button></div>
+      <div id="agents"></div>
+    </section>
+
+    <section id="tab-colours" hidden>
+      <div class="card"><h2>Website colours</h2><p class="muted">The colour scheme every visitor sees. Each one has its own dark mode.</p>
+      <div class="pal" id="pal"></div></div>
+    </section>
+  </div>
+</main>
+<div class="bar" id="bar" hidden><span class="msg" id="msg"></span><button type="button" id="save">Save changes</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const DAYN=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const PALS=[["spruce","Spruce and sand","#2c5f5d","#d9a04f"],["himalaya","Himalayan blue and saffron","#1d3f72","#f29e38"],["terracotta","Terracotta and teal","#a14a33","#2a9d8f"]];
+const fmtT=t=>{const H=Math.floor(t),M=t%1?"30":"00";return ((H+11)%12+1)+":"+M+" "+(H<12?"AM":"PM")};
+const TIMES=[];for(let t=5;t<=22;t+=.5)TIMES.push(t);
+const timeSel=(v,k)=>`<select data-k="${k}" aria-label="${k==="s"?"Opens":"Closes"}">${TIMES.map(t=>`<option value="${t}" ${t===v?"selected":""}>${fmtT(t)}</option>`).join("")}</select>`;
+let pw="";try{pw=sessionStorage.getItem("gts-admin")||""}catch(e){}
+let S=null,dirty=false;
+
+async function api(body){
+  const r=await fetch("/api/admin",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+pw},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({ok:false,error:"Unexpected reply from the server."}));
+  if(r.status===401){signOut();$("#loginErr").textContent=j.error||"Wrong password.";throw new Error("auth")}
+  if(!j.ok)throw new Error(j.error||"Something went wrong.");
+  return j}
+function signOut(){pw="";try{sessionStorage.removeItem("gts-admin")}catch(e){}$("#app").hidden=true;$("#bar").hidden=true;$("#logout").hidden=true;$("#login").hidden=false}
+function msg(t,cls){const m=$("#msg");m.textContent=t;m.className="msg "+(cls||"")}
+function markDirty(){dirty=true;msg("Unsaved changes","")}
+
+async function load(){
+  const j=await api({action:"load"});S=j.settings;dirty=false;
+  $("#login").hidden=true;$("#app").hidden=false;$("#bar").hidden=false;$("#logout").hidden=false;msg("");
+  renderBookings(j.bookings);renderAgents();renderPal()}
+
+function renderBookings(list){
+  const names=Object.fromEntries(S.agents.map(a=>[a.id,a.name]));
+  if(!list.length){$("#bookings").innerHTML='<p class="muted">No upcoming bookings yet.</p>';return}
+  $("#bookings").innerHTML=`<table><thead><tr><th>When</th><th>Agent and service</th><th>Customer</th><th></th></tr></thead><tbody>${list.map(b=>`<tr class="${b.status==="cancelled"?"cancelled":""}"><td><b>${esc(b.when)}</b><br><span class="muted">${esc(b.ref)}${b.video?" · video":""}</span></td><td>${esc(names[b.agent]||b.agent)}<br><span class="muted">${esc(b.service)}</span></td><td>${esc(b.name)}<br><span class="muted">${esc(b.phone)} · ${esc(b.email)}</span>${b.note?`<br><span class="muted">${esc(b.note)}</span>`:""}</td><td>${b.status==="cancelled"?'<span class="muted">Cancelled</span>':`<button type="button" class="danger" data-cancel="${esc(b.ref)}">Cancel</button>`}</td></tr>`).join("")}</tbody></table>`}
+
+function renderAgents(){
+  $("#agents").innerHTML=S.agents.map((a,i)=>`<div class="card" data-i="${i}">
+    <div class="head"><h3>${esc(a.name||"New agent")}</h3><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="chk"><input type="checkbox" data-f="active" ${a.active?"checked":""}>Taking bookings</label>${S.agents.length>1?`<button type="button" class="danger" data-remove="${i}">Remove</button>`:""}</div></div>
+    <div class="row" style="margin-top:12px"><label>Name<input type="text" data-f="name" value="${esc(a.name)}" maxlength="60"></label><label>Title<input type="text" data-f="role" value="${esc(a.role||"")}" maxlength="80" placeholder="e.g. Tax preparer"></label></div>
+    <div class="week">${DAYN.map((n,d)=>{const h=a.hours[d];return `<div class="day ${h?"":"closed"}" data-d="${d}"><label class="chk"><input type="checkbox" data-open ${h?"checked":""}>${n}</label><div class="times">${timeSel(h?h[0]:9,"s")}<span>to</span>${timeSel(h?h[1]:17,"e")}</div><span></span></div>`}).join("")}</div>
+    <div style="margin-top:14px"><label>Days off<span class="muted" style="font-weight:400"> (holidays, leave)</span></label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px"><input type="date" data-offin><button type="button" class="ghost" data-addoff>Add day off</button></div>
+    <div class="chips">${a.daysOff.slice().sort().map(d=>`<span class="chip">${esc(new Date(d+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric",year:"numeric"}))}<button type="button" data-deloff="${esc(d)}" aria-label="Remove ${esc(d)}">×</button></span>`).join("")||'<span class="muted">None</span>'}</div></div>
+  </div>`).join("")}
+
+function renderPal(){
+  $("#pal").innerHTML=PALS.map(([id,n,a,b])=>`<label><input type="radio" name="pal" value="${id}" ${S.palette===id?"checked":""} style="width:20px;min-height:0"><span class="sw" style="background:linear-gradient(135deg,${a} 55%,${b} 55%)"></span><span>${n}<br><a class="muted" href="/?palette=${id}" target="_blank" rel="noopener">Preview</a></span></label>`).join("")}
+
+$("#login").addEventListener("submit",async e=>{e.preventDefault();pw=$("#pw").value;$("#loginErr").textContent="";
+  try{await load();try{sessionStorage.setItem("gts-admin",pw)}catch(_){}}catch(err){if(err.message!=="auth")$("#loginErr").textContent=err.message}});
+$("#logout").addEventListener("click",signOut);
+document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;
+  document.querySelectorAll("[data-tab]").forEach(x=>{x.setAttribute("aria-pressed",x===b);$("#tab-"+x.dataset.tab).hidden=x!==b})});
+$("#reload").addEventListener("click",()=>{if(dirty){msg("Save or undo your changes first, then refresh.","bad");return}load().catch(e=>msg(e.message,"bad"))});
+
+$("#agents").addEventListener("input",e=>{const c=e.target.closest("[data-i]");if(!c)return;const a=S.agents[+c.dataset.i],t=e.target;
+  if(t.dataset.f==="name"||t.dataset.f==="role"){a[t.dataset.f]=t.value;if(t.dataset.f==="name")c.querySelector("h3").textContent=t.value||"New agent"}
+  else if(t.dataset.f==="active")a.active=t.checked;
+  else if(t.closest("[data-d]")){const row=t.closest("[data-d]"),d=+row.dataset.d;
+    if(t.hasAttribute("data-open")){a.hours[d]=t.checked?[+row.querySelector('[data-k=s]').value,+row.querySelector('[data-k=e]').value]:null;row.classList.toggle("closed",!t.checked)}
+    else if(a.hours[d]){a.hours[d][t.dataset.k==="s"?0:1]=+t.value}
+    const h=a.hours[d];row.lastElementChild.textContent=h&&h[1]<=h[0]?"Closing time must be after opening time":"";row.lastElementChild.className=h&&h[1]<=h[0]?"msg bad":""}
+  else return;markDirty()});
+$("#agents").addEventListener("click",e=>{const c=e.target.closest("[data-i]");if(!c)return;const a=S.agents[+c.dataset.i],t=e.target;
+  if(t.matches("[data-addoff]")){const v=c.querySelector("[data-offin]").value;if(!v)return;if(!a.daysOff.includes(v))a.daysOff.push(v);renderAgents();markDirty()}
+  else if(t.matches("[data-deloff]")){a.daysOff=a.daysOff.filter(x=>x!==t.dataset.deloff);renderAgents();markDirty()}
+  else if(t.matches("[data-remove]")){if(!t.classList.contains("sure")){t.classList.add("sure");t.textContent="Click again to remove";setTimeout(()=>{t.classList.remove("sure");t.textContent="Remove"},4000);return}
+    S.agents.splice(+t.dataset.remove,1);renderAgents();markDirty()}});
+$("#addAgent").addEventListener("click",()=>{S.agents.push({id:"",name:"",role:"",active:true,daysOff:[],hours:{0:null,1:[9,17],2:[9,17],3:[9,17],4:[9,17],5:[9,17],6:null}});renderAgents();markDirty();
+  const cards=document.querySelectorAll("#agents .card");cards[cards.length-1].scrollIntoView({block:"center"});cards[cards.length-1].querySelector("[data-f=name]").focus()});
+$("#pal").addEventListener("change",e=>{if(e.target.name==="pal"){S.palette=e.target.value;markDirty()}});
+
+$("#bookings").addEventListener("click",async e=>{const t=e.target.closest("[data-cancel]");if(!t)return;
+  if(!t.classList.contains("sure")){t.classList.add("sure");t.textContent="Click again to cancel";setTimeout(()=>{if(t.isConnected){t.classList.remove("sure");t.textContent="Cancel"}},4000);return}
+  t.disabled=true;try{await api({action:"cancel",ref:t.dataset.cancel});const j=await api({action:"load"});renderBookings(j.bookings);msg("Booking cancelled. The time is open again.","ok")}catch(err){t.disabled=false;msg(err.message,"bad")}});
+
+$("#save").addEventListener("click",async()=>{
+  for(const a of S.agents){if(!a.name.trim()){msg("Every agent needs a name.","bad");return}
+    for(let d=0;d<7;d++){const h=a.hours[d];if(h&&h[1]<=h[0]){msg(`${a.name}: ${DAYN[d]} closes before it opens.`,"bad");return}}}
+  const b=$("#save");b.disabled=true;msg("Saving...");
+  try{const j=await api({action:"save",settings:S});S=j.settings;dirty=false;renderAgents();renderPal();msg("Saved. The website is updated.","ok")}
+  catch(err){msg(err.message,"bad")}finally{b.disabled=false}});
+window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
+if(pw)load().then(()=>{const t=location.hash.slice(1);if(["agents","colours"].includes(t))document.querySelector(`[data-tab=${t}]`).click()}).catch(e=>{if(e.message!=="auth"){$("#loginErr").textContent=e.message}});
+}
+</script>
+</body>
+</html>
