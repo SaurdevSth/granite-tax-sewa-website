@@ -68,12 +68,17 @@ nav .wrap{display:flex;align-items:center;gap:16px}
 .taxday{display:inline-flex;align-items:center;gap:10px;margin-top:28px;font-size:15px;color:var(--soft)}
 .taxday b{color:var(--ink);font-weight:600}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 25%,transparent);flex:none}
-.art{position:relative;aspect-ratio:1/0.86;border-radius:24px;overflow:hidden;background:linear-gradient(180deg,var(--sky1),var(--sky2))}
-.art>svg{position:absolute;inset:0;width:100%;height:100%}
+.art{position:relative;aspect-ratio:1/0.86;border-radius:24px;background:radial-gradient(120% 90% at 70% 20%,color-mix(in srgb,var(--sky2) 70%,transparent),transparent 70%),linear-gradient(160deg,var(--mist),color-mix(in srgb,var(--deep) 14%,var(--mist)));border:1px solid var(--line)}
+.deck{position:absolute;inset:0;display:grid;place-items:center;perspective:1400px}
+.bcard{grid-area:1/1;width:78%;height:auto;border-radius:clamp(8px,1.4vw,14px);box-shadow:0 30px 60px -24px #0b1d1c80,0 8px 18px -8px #0b1d1c40;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.bcard.back{transform:translate(9%,-13%) rotate(7deg) scale(.92);filter:saturate(.9) brightness(.97)}
+.bcard.front{transform:translate(-3%,7%) rotate(-4deg)}
+.art:hover .bcard.front{transform:translate(-3%,5%) rotate(-2deg) scale(1.02)}
+.art:hover .bcard.back{transform:translate(11%,-15%) rotate(9deg) scale(.92)}
 .float{position:absolute;background:#fff;color:#1d2b2e;border-radius:14px;box-shadow:0 18px 40px -16px #1d3b3a55,0 2px 6px #1d3b3a14;padding:14px 16px;display:flex;gap:12px;align-items:center;font-size:14px}
 .float b{display:block;font-size:15px}
 .float span{color:#56676a}
-.f1{left:7%;top:12%}.f2{right:6%;bottom:12%}
+.f1{left:-4%;top:6%;z-index:2}.f2{right:-3%;bottom:5%;z-index:2}
 .fi{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;flex:none}
 /* trust strip */
 .trust{border-block:1px solid var(--line);background:var(--card);padding:22px max(5vw,16px)}
@@ -176,6 +181,8 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
 .privacy{font-size:13px;color:var(--soft);margin:4px 0 0}
 #calEmbed{min-height:640px;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:32px}
 @media(max-width:900px){.booker{grid-template-columns:minmax(0,1fr)}.summary{position:static}.bring .wrap{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.f1{left:3%;top:3%}.f2{right:3%;bottom:3%}.bcard{width:84%}}
+@media(max-width:600px){.float{display:none}.art{aspect-ratio:1/.8}}
 @media(max-width:760px){.hero .wrap,.about .wrap{grid-template-columns:minmax(0,1fr)}.portrait{max-width:260px}.links{display:none}.float{font-size:13px;padding:10px 12px}.fi{width:34px;height:34px}.nav-cta{padding:9px 16px;font-size:15px}.long{display:none}}
 @media(prefers-reduced-motion:no-preference){
   html{scroll-behavior:smooth}
@@ -204,23 +211,11 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
     <div class="cta"><a class="btn" href="#book">Book an appointment <span class="arr">→</span></a><a class="btn ghost" href="#services">View services</a></div>
     <p class="taxday"><span class="dot"></span><span>Tax Day is <b id="tdDate">April 15</b>, <b id="tdDays">soon</b>.</span></p>
   </div>
-  <div class="art" role="img" aria-label="Calm granite hills at sunrise, with an appointment card and a filed tax return in front">
-    <svg viewBox="0 0 600 516" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <linearGradient id="h1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--h1a)"/><stop offset="1" style="stop-color:var(--h1b)"/></linearGradient>
-        <linearGradient id="h2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--h2a)"/><stop offset="1" style="stop-color:var(--h2b)"/></linearGradient>
-        <linearGradient id="h3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--h3a)"/><stop offset="1" style="stop-color:var(--h3b)"/></linearGradient>
-        <radialGradient id="sg"><stop offset="0" style="stop-color:var(--sun1)"/><stop offset="1" style="stop-color:var(--sun2)"/></radialGradient>
-      </defs>
-      <g class="sun"><circle cx="400" cy="200" r="104" style="fill:var(--sun1)" opacity=".45"/><circle cx="400" cy="200" r="70" fill="url(#sg)"/></g>
-      <path d="M0 300 L90 220 L150 260 L250 160 L330 240 L400 190 L480 250 L560 200 L600 230 V516 H0z" fill="url(#h1)"/>
-      <path d="M250 160 L274 184 L262 182 L250 196 L238 182 L226 186z" fill="#eef4f1"/>
-      <path d="M400 190 L418 208 L408 206 L400 214 L392 206 L384 208z" fill="#eef4f1"/>
-      <path d="M0 360 L120 290 L200 330 L300 260 L420 340 L520 300 L600 330 V516 H0z" fill="url(#h2)"/>
-      <path d="M0 430 Q150 370 300 410 T600 400 V516 H0z" fill="url(#h3)"/>
-      <path d="M0 470 Q200 440 360 465 T600 455 V516 H0z" style="fill:var(--h4)"/>
-      <g style="fill:var(--h4)" opacity=".35"><path d="M80 300l10-26 10 26z"/><path d="M96 306l8-20 8 20z"/><path d="M470 330l10-26 10 26z"/><path d="M486 334l8-20 8 20z"/></g>
-    </svg>
+  <div class="art">
+    <div class="deck">
+      <img class="bcard back" src="img/card-back.webp" width="1200" height="720" alt="Back of the Granite Tax Sewa business card: Keep more of your money, with services and a scan-to-book code" loading="eager" decoding="async">
+      <img class="bcard front" src="img/card-front.webp" width="1200" height="720" alt="Granite Tax Sewa business card for Sachet Timilsina, IRS Enrolled Agent, 1100 Hooksett Rd, Suite 102-3, Hooksett NH, (443) 509-3760" fetchpriority="high" decoding="async">
+    </div>
     <div class="float f1"><span class="fi" style="background:color-mix(in srgb,var(--deep) 12%,#fff)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" style="stroke:var(--deep)" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span><div><b>Appointment booked</b><span>Tuesday, 10:00 AM with Sachet</span></div></div>
     <div class="float f2"><span class="fi" style="background:var(--deep)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><b>Return filed</b><span>Reviewed line by line</span></div></div>
   </div>
