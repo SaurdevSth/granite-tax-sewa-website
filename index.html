@@ -438,7 +438,7 @@ const gcal=b=>{const [y,m,d]=b.day.split("-").map(Number),s=new Date(y,m-1,d,Mat
 function renderSummary(){
   const s=$("#summary"),soft='style="color:color-mix(in srgb,#fff 72%,var(--deep))"';
   if(st.done){const b=st.done;s.innerHTML=`<div class="done"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#ffffff22"/><circle cx="32" cy="32" r="22" fill="#fff"/><path d="M22 33l7 7 13-14" style="stroke:var(--deep)" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3 style="margin:12px 0 6px">You're booked</h3><p style="margin:0" ${soft}>Reference</p><p class="ref">${esc(b.ref)}</p><p>${esc(b.service)} with ${esc(AG().name)}<br>${esc(fmtDay(b.day))} at ${fmtTime(b.time)}${b.video?"<br>By video call":""}</p>
-  <ul class="next"><li>${MODE==="demo"?"Demo mode: this booking is saved in this browser only.":"A confirmation email is on its way to "+esc(b.email)+"."}</li><li>Sachet may call or email you before the day if anything is needed.</li><li>Need to change it? Reply to the confirmation email or call the office with your reference.</li></ul>
+  <ul class="next"><li>${MODE==="demo"?"Demo mode: this booking is saved in this browser only.":"A confirmation email is on its way to "+esc(b.email)+"."}</li><li>Sachet may call or email you before the day if anything is needed.</li><li>Need to change it? Reply to the confirmation email or call the office with your reference.${b.cancelUrl?` Or <a href="${esc(b.cancelUrl)}" style="color:inherit">cancel this booking</a>.`:""}</li></ul>
   <a class="calbtn" href="${esc(gcal(b))}" target="_blank" rel="noopener">Add to Google Calendar →</a><button class="btn ghost" id="again" type="button">Book another</button></div>`;return}
   const sv=SERVICES.find(x=>x.id===st.service);
   s.innerHTML=`<h3>Your appointment</h3><dl><dt>With</dt><dd>${esc(AG().name)}</dd><dt>Service</dt><dd>${sv?esc(sv.name):"Not chosen"}</dd><dt>Date</dt><dd>${st.day?esc(fmtDay(st.day)):"Not chosen"}</dd><dt>Time</dt><dd>${st.time!=null?fmtTime(st.time):"Not chosen"}</dd></dl><button class="btn" id="confirm" type="button" ${sv&&st.day&&st.time!=null&&!st.busy?"":"disabled"}>${st.busy?"Booking...":"Confirm booking"}</button><p class="err" id="eSubmit" style="color:#ffd9d9"></p>`}
@@ -455,7 +455,7 @@ async function confirmBooking(){
     try{const r=await fetch(CONFIG.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...rec,website:$("#fSite").value})});const j=await r.json().catch(()=>({}));
       st.busy=false;
       if(j.taken){bookings.push({agent:rec.agent,day:rec.day,time:rec.time,len:rec.len});st.time=null;render();$("#eSubmit").textContent="Sorry, that time was just booked by someone else. Please pick another time.";loadBusy();return}
-      if(!r.ok||!j.ok)throw 0;rec.ref=String(j.ref||rec.ref)}
+      if(!r.ok||!j.ok)throw 0;rec.ref=String(j.ref||rec.ref);if(typeof j.cancelUrl==="string"&&j.cancelUrl.startsWith("https://"))rec.cancelUrl=j.cancelUrl}
     catch(e){st.busy=false;renderSummary();$("#eSubmit").textContent="We couldn't send your booking. Please try again, or call us.";return}}
   bookings.push({agent:rec.agent,day:rec.day,time:rec.time,len:rec.len,ref:rec.ref});if(MODE==="demo")save(bookings);st.done=rec;$("#form").reset();render();$("#summary").scrollIntoView({block:"nearest"})}
 document.addEventListener("click",ev=>{

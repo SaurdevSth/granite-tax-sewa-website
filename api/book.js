@@ -72,11 +72,11 @@ module.exports = async (req, res) => {
         `Meeting: ${rec.video ? "Video call (we'll email you the link before the day)" : "In person at our office"}`,
         `Reference: ${ref}`, ``,
         `Please bring your photo ID, W-2s and 1099s, and last year's tax return if you have them.`, ``,
-        `Need to change or cancel? Just reply to this email${phoneLine ? " or call " + phoneLine : ""}.`, ``,
+        `Need to change it? Just reply to this email${phoneLine ? " or call " + phoneLine : ""}.`, `To cancel: ${cancelUrl}`, ``,
         `See you soon,`, ag.name, mail.BUSINESS].join("\n")
     });
   } catch (e) {
     console.error("customer email failed", e && e.message); // booking stands; the office already has the alert
   }
-  return res.status(200).json({ ok: true, ref });
+  return res.status(200).json({ ok: true, ref, calendar: !!rec.gcal, cancelUrl });
 };

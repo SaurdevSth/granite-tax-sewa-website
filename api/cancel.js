@@ -1,8 +1,10 @@
-// /api/cancel?ref=..&sig=..  The link in the office's alert email.
+// /api/cancel?ref=..&sig=..  The cancel link in the office's alert and the customer's confirmation.
+// Cancelling here also emails the office so they know the time is free.
 // GET shows the booking and a Cancel button; only the POST from that button cancels,
 // so email link scanners can't cancel anything by opening the link.
 const store = require("./_store");
 const cancelBooking = require("./_cancel");
+const mail = require("./_mail");
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const page = (title, body) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title>
@@ -24,8 +26,11 @@ module.exports = async (req, res) => {
   if (req.method === "POST") {
     try {
       await cancelBooking(b);
+      try { await mail.transport().sendMail({ from: mail.from(), to: mail.alertTo(), replyTo: { name: b.name, address: b.email },
+        subject: `Cancelled ${b.ref}: ${b.name}, ${b.when}`,
+        text: `This booking was cancelled with its cancel link, and the time is open on the website again.\n\nReference: ${b.ref}\nService: ${b.service}\nWhen: ${b.when}\nClient: ${b.name}, ${b.phone}, ${b.email}` }); } catch (e) { console.error("cancel email failed", e && e.message); }
     } catch (e) { return res.status(502).send(page("Try again", "<h1>Couldn't cancel</h1><p>Please try again in a minute.</p>")); }
-    return res.status(200).send(page("Cancelled", `<h1>Booking cancelled</h1>${details}<p>The time is open on the website again${b.gcal ? (b.gcalDeleteFailed ? ", but the calendar event couldn't be removed, so please delete it in Google Calendar" : " and the calendar event was removed") : ""}. Remember to let ${esc(b.name)} know (${esc(b.email)}, ${esc(b.phone)}).</p>`));
+    return res.status(200).send(page("Cancelled", `<h1>Booking cancelled</h1>${details}<p>The time is open on the website again${b.gcal ? (b.gcalDeleteFailed ? ", but the calendar event couldn't be removed, so please delete it in Google Calendar" : " and the calendar event was removed") : ""}.</p>`));
   }
   return res.status(200).send(page("Cancel booking", `<h1>Cancel this booking?</h1>${details}<form method="post"><button type="submit">Cancel booking and free this time</button></form>`));
 };
