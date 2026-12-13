@@ -87,8 +87,8 @@ tr.cancelled td:last-child{text-decoration:none}
     <section id="tab-colours" hidden>
       <div class="card"><h2>Website colours</h2><p class="muted">The colour scheme every visitor sees. Each one has its own dark mode.</p>
       <div class="pal" id="pal"></div></div>
-      <div class="card"><h2>Upload button</h2><p class="muted">Shows an upload button on the front page that opens this link in a new tab, for example your client portal or a Dropbox / Google Drive file request. Leave the link empty to hide the button.</p>
-        <div class="row" style="margin-top:12px"><label>Link (must start with https://)<input type="text" id="upUrl" inputmode="url" placeholder="https://..." maxlength="500"></label><label>Button text<input type="text" id="upLabel" maxlength="40" placeholder="Upload documents"></label></div>
+      <div class="card"><h2>Upload button</h2><p class="muted">Shows an upload button next to "Book an appointment" on the front page, on the booking confirmation screen and in the customer's confirmation email. It opens this link in a new tab. Leave the link empty to hide the button everywhere.</p>
+        <div class="row" style="margin-top:12px"><label>Drake Portals client login link<input type="text" id="upUrl" inputmode="url" placeholder="https://..." maxlength="500" aria-describedby="upHint"><span class="muted" id="upHint" style="display:block;margin-top:4px;font-weight:400;font-size:13px">Paste the client login page from your Drake Portals account (must start with https://)</span></label><label>Button text<input type="text" id="upLabel" maxlength="40" placeholder="Upload documents"></label></div>
         <p class="msg bad" id="upErr"></p></div>
     </section>
   </div>
@@ -175,7 +175,7 @@ $("#bookings").addEventListener("click",async e=>{const t=e.target.closest("[dat
 $("#save").addEventListener("click",async()=>{
   for(const a of S.agents){if(!a.name.trim()){msg("Every agent needs a name.","bad");return}
     for(let d=0;d<7;d++){const h=a.hours[d];if(h&&h[1]<=h[0]){msg(`${a.name}: ${DAYN[d]} closes before it opens.`,"bad");return}}}
-  if(S.uploadUrl&&!/^https:\/\/\S+\.\S+/.test(S.uploadUrl)){msg("The upload link must start with https://","bad");return}
+  if(S.uploadUrl&&!/^https:\/\/\S+\.\S+/.test(S.uploadUrl)){msg("The Drake Portals link must start with https://","bad");return}
   const b=$("#save");b.disabled=true;msg("Saving...");
   try{const j=await api({action:"save",settings:S});S=j.settings;dirty=false;renderAgents();renderPal();renderUpload();msg("Saved. The website is updated.","ok")}
   catch(err){msg(err.message,"bad")}finally{b.disabled=false}});

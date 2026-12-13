@@ -187,6 +187,9 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
 .next{text-align:left;margin:16px 0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px}
 .next li{padding-left:22px;position:relative}.next li::before{content:"";position:absolute;left:4px;top:8px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .calbtn{display:block;margin:0 0 10px;color:#fff;font-weight:600;font-size:15px}
+.upbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;margin:0 0 14px;padding:10px 20px;border-radius:10px;background:#fff;color:var(--deep);font-weight:600;font-size:15px;text-decoration:none}
+.upbtn:hover{background:#ffffffe6}
+.done .upbtn svg{width:18px;height:18px;flex:none}
 .privacy{font-size:13px;color:var(--soft);margin:4px 0 0}
 #calEmbed{min-height:640px;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:32px}
 @media(max-width:900px){.booker{grid-template-columns:minmax(0,1fr)}.summary{position:static}.bring .wrap{grid-template-columns:minmax(0,1fr)}}
@@ -269,7 +272,7 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
         <label for="fNote">Anything we should know? (optional)<textarea id="fNote" rows="3" placeholder="e.g. first time filing, married, self-employed"></textarea></label>
         <label style="display:flex;gap:10px;align-items:center;font-weight:500"><input type="checkbox" id="fVideo" style="width:20px;min-height:20px;margin:0;accent-color:var(--pri)">Meet by video call instead of in person</label>
         <input id="fSite" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
-        <p class="privacy">We only use your details to arrange your appointment. Please don't include Social Security numbers here.</p>
+        <p class="privacy">We only use your details to arrange your appointment. Please don't include Social Security numbers here. <a href="/privacy.html" target="_blank" rel="noopener">Privacy notice</a></p>
       </form>
     </div>
     <aside class="summary" id="summary" aria-live="polite"></aside>
@@ -309,14 +312,14 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
   <div class="grid">
     <div class="card"><h3>Office</h3><p>1100 Hooksett Rd, Suite 102-3<br>Hooksett, NH 03106<br><a href="https://www.google.com/maps/search/?api=1&amp;query=1100+Hooksett+Rd+Suite+102-3+Hooksett+NH+03106" target="_blank" rel="noopener">Get directions</a></p></div>
     <div class="card"><h3>Phone and email</h3><p>Phone: <a href="tel:+14435093760">443-509-3760</a><br>Email: <a href="mailto:sachet@granitetaxsewa.com">sachet@granitetaxsewa.com</a></p></div>
-    <div class="card"><h3>Hours</h3><p>Monday to Friday, 9 AM to 5 PM<br>Saturday, 10 AM to 2 PM<br>Longer hours January to April</p></div>
+    <div class="card"><h3>Hours</h3><p id="hoursTxt">Monday to Friday, 9 AM to 5 PM<br>Saturday, 10 AM to 2 PM<br>Longer hours January to April</p></div>
   </div>
   <p class="note">Appointment times can be booked online above. Hours shown are a guide.</p>
 </div></section>
 
 <footer><div class="wrap">
   <span>© <span id="yr"></span> Granite Tax Sewa. All rights reserved.</span>
-  <span>Tax preparation · Consultations · IRS representation</span>
+  <span>Tax preparation · Consultations · IRS representation · <a href="/privacy.html">Privacy notice</a></span>
 </div></footer>
 
 <div class="picker" id="picker" role="group" aria-label="Colour scheme" hidden>Colours
@@ -415,6 +418,15 @@ const KEY="gts-bookings";
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return []}};
 const save=list=>{try{localStorage.setItem(KEY,JSON.stringify(list))}catch(e){}};
 let bookings=MODE==="demo"?load():[];
+const UPLOAD={url:"",label:"Upload documents"};
+const DAYN=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const clock=t=>{const H=Math.floor(t),M=Math.round((t-H)*60);return((H+11)%12+1)+(M?":"+String(M).padStart(2,"0"):"")+" "+(H<12?"AM":"PM")};
+function hoursLines(hours){ // Monday first, consecutive days with the same hours grouped
+  const order=[1,2,3,4,5,6,0],key=d=>{const h=hours&&hours[d];return Array.isArray(h)?h[0]+"-"+h[1]:"closed"},out=[];
+  for(let i=0;i<order.length;){let j=i;while(j+1<order.length&&key(order[j+1])===key(order[i]))j++;
+    const a=DAYN[order[i]],b=DAYN[order[j]],h=hours&&hours[order[i]],days=i===j?a:a+(j===i+1?" and ":" to ")+b;
+    out.push(days+", "+(Array.isArray(h)?clock(h[0])+" to "+clock(h[1]):"closed"));i=j+1}
+  return out}
 const st={agent:AGENTS[0].id,service:null,day:null,time:null,done:null,busy:false};
 const AG=()=>AGENTS.find(a=>a.id===st.agent)||AGENTS[0];
 const hoursOn=(a,d)=>{const h=a.hours&&a.hours[d.getDay()];return h&&!(a.daysOff||[]).includes(ymd(d))?h:null};
@@ -448,7 +460,7 @@ function renderSummary(){
   const s=$("#summary"),soft='style="color:color-mix(in srgb,#fff 72%,var(--deep))"';
   if(st.done){const b=st.done;s.innerHTML=`<div class="done"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#ffffff22"/><circle cx="32" cy="32" r="22" fill="#fff"/><path d="M22 33l7 7 13-14" style="stroke:var(--deep)" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><h3 style="margin:12px 0 6px">You're booked</h3><p style="margin:0" ${soft}>Reference</p><p class="ref">${esc(b.ref)}</p><p>${esc(b.service)} with ${esc(AG().name)}<br>${esc(fmtDay(b.day))} at ${fmtTime(b.time)}${b.video?"<br>By video call":""}</p>
   <ul class="next"><li>${MODE==="demo"?"Demo mode: this booking is saved in this browser only.":"A confirmation email is on its way to "+esc(b.email)+"."}</li><li>Sachet may call or email you before the day if anything is needed.</li><li>Need to change it? Reply to the confirmation email or call the office with your reference.${b.cancelUrl?` Or <a href="${esc(b.cancelUrl)}" style="color:inherit">cancel this booking</a>.`:""}</li></ul>
-  <a class="calbtn" href="${esc(gcal(b))}" target="_blank" rel="noopener">Add to Google Calendar →</a><button class="btn ghost" id="again" type="button">Book another</button></div>`;return}
+  ${UPLOAD.url?`<a class="upbtn" href="${esc(UPLOAD.url)}" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>${esc(UPLOAD.label)}</a>`:""}<a class="calbtn" href="${esc(gcal(b))}" target="_blank" rel="noopener">Add to Google Calendar →</a><button class="btn ghost" id="again" type="button">Book another</button></div>`;return}
   const sv=SERVICES.find(x=>x.id===st.service);
   s.innerHTML=`<h3>Your appointment</h3><dl><dt>With</dt><dd>${esc(AG().name)}</dd><dt>Service</dt><dd>${sv?esc(sv.name):"Not chosen"}</dd><dt>Date</dt><dd>${st.day?esc(fmtDay(st.day)):"Not chosen"}</dd><dt>Time</dt><dd>${st.time!=null?fmtTime(st.time):"Not chosen"}</dd></dl><button class="btn" id="confirm" type="button" ${sv&&st.day&&st.time!=null&&!st.busy?"":"disabled"}>${st.busy?"Booking...":"Confirm booking"}</button><p class="err" id="eSubmit" style="color:#ffd9d9"></p>`}
 function check(){
@@ -488,7 +500,8 @@ if(MODE==="cal"){ // Sachet's Cal.com calendar replaces the built-in form
 }else if(MODE==="email"){render();
   fetch(CONFIG.settingsEndpoint,{cache:"no-store"}).then(r=>r.json()).then(j=>{
     if(j.palette&&!new URLSearchParams(location.search).get("palette"))root.dataset.palette=j.palette;
-    if(typeof j.uploadUrl==="string"&&/^https:\/\//.test(j.uploadUrl)){const u=$("#uploadBtn");u.href=j.uploadUrl;u.querySelector("span").textContent=j.uploadLabel||"Upload documents";u.hidden=false}
+    if(typeof j.uploadUrl==="string"&&/^https:\/\//.test(j.uploadUrl)){UPLOAD.url=j.uploadUrl;UPLOAD.label=j.uploadLabel||"Upload documents";const u=$("#uploadBtn");u.href=UPLOAD.url;u.querySelector("span").textContent=UPLOAD.label;u.hidden=false}
+    if(Array.isArray(j.agents)&&j.agents[0]&&j.agents[0].hours){const ht=$("#hoursTxt");ht.textContent="";hoursLines(j.agents[0].hours).forEach((l,i)=>{if(i)ht.append(document.createElement("br"));ht.append(l)})}
     if(Array.isArray(j.agents)&&j.agents.length){AGENTS=j.agents;if(!AGENTS.some(a=>a.id===st.agent))st.agent=AGENTS[0].id}
     render();loadBusy()}).catch(()=>{});
   setInterval(loadBusy,60000)}

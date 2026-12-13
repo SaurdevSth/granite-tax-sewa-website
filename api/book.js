@@ -7,6 +7,7 @@ const { SERVICES, getSettings, checkSlot } = require("./_rules");
 
 const clean = (v, max = 300) => String(v == null ? "" : v).replace(/[\r\n]+/g, " ").trim().slice(0, max);
 const fmtTime = t => { const H = Math.floor(t), M = Math.round((t - H) * 60); return ((H + 11) % 12 + 1) + ":" + String(M).padStart(2, "0") + " " + (H < 12 ? "AM" : "PM"); };
+const h = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmtDay = d => new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
 
 module.exports = async (req, res) => {
@@ -68,17 +69,28 @@ module.exports = async (req, res) => {
     const ev = await gcal.createEvent(rec, ag, process.env.OFFICE_ADDRESS || "1100 Hooksett Rd, Suite 102-3, Hooksett, NH 03106");
     if (ev) { rec.gcal = ev; await store.saveBooking(rec); } else calendarIssue = gcal.issue();
   } catch (e) { console.error("calendar insert failed", e && e.message); calendarIssue = String(e && e.message || "error").slice(0, 200); }
+  const up = settings.uploadUrl ? { url: settings.uploadUrl, label: settings.uploadLabel || "Upload documents" } : null;
+  const meeting = rec.video ? "Video call (we'll email you the link before the day)" : "In person at our office";
+  const lines = [`Hi ${name},`, ``, `Thank you for booking with ${mail.BUSINESS}. Here are your details:`, ``,
+    `Service: ${svc.name}`, `When: ${when}`, `With: ${ag.name}`, `Meeting: ${meeting}`, `Reference: ${ref}`, ``];
+  if (up) lines.push(`${up.label}: please upload your tax documents through our secure client portal, not by email:`, up.url, ``);
+  lines.push(`Please bring your photo ID, W-2s and 1099s, and last year's tax return if you have them.`, ``,
+    `Need to change it? Just reply to this email${phoneLine ? " or call " + phoneLine : ""}.`, `To cancel: ${cancelUrl}`, ``,
+    `See you soon,`, ag.name, mail.BUSINESS);
+  const row = (k, v) => `<tr><td style="padding:4px 16px 4px 0;color:#56676a">${h(k)}</td><td style="padding:4px 0">${h(v)}</td></tr>`;
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#1d2b2e;max-width:560px">
+<p>Hi ${h(name)},</p><p>Thank you for booking with ${h(mail.BUSINESS)}. Here are your details:</p>
+<table style="border-collapse:collapse;margin:0 0 16px">${row("Service", svc.name)}${row("When", when)}${row("With", ag.name)}${row("Meeting", meeting)}${row("Reference", ref)}</table>
+${up ? `<p style="margin:20px 0 6px"><a href="${h(up.url)}" target="_blank" rel="noopener" style="display:inline-block;background:#2c5f5d;color:#ffffff;text-decoration:none;font-weight:bold;padding:12px 22px;border-radius:8px">${h(up.label)}</a></p>
+<p style="margin:0 0 16px;font-size:13px;color:#56676a">Please upload your tax documents through our secure client portal, not by email.</p>` : ""}
+<p>Please bring your photo ID, W-2s and 1099s, and last year's tax return if you have them.</p>
+<p>Need to change it? Just reply to this email${phoneLine ? " or call " + h(phoneLine) : ""}. To cancel, <a href="${h(cancelUrl)}">use this link</a>.</p>
+<p>See you soon,<br>${h(ag.name)}<br>${h(mail.BUSINESS)}</p></div>`;
   try {
     await t.sendMail({
       from, to: { name, address: email }, replyTo: office,
       subject: `Your appointment with ${ag.name} (${ref})`,
-      text: [`Hi ${name},`, ``, `Thank you for booking with ${mail.BUSINESS}. Here are your details:`, ``,
-        `Service: ${svc.name}`, `When: ${when}`, `With: ${ag.name}`,
-        `Meeting: ${rec.video ? "Video call (we'll email you the link before the day)" : "In person at our office"}`,
-        `Reference: ${ref}`, ``,
-        `Please bring your photo ID, W-2s and 1099s, and last year's tax return if you have them.`, ``,
-        `Need to change it? Just reply to this email${phoneLine ? " or call " + phoneLine : ""}.`, `To cancel: ${cancelUrl}`, ``,
-        `See you soon,`, ag.name, mail.BUSINESS].join("\n")
+      text: lines.join("\n"), html
     });
   } catch (e) {
     console.error("customer email failed", e && e.message); // booking stands; the office already has the alert
