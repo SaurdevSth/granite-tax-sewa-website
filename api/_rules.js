@@ -55,7 +55,15 @@ async function getSettings() {
 async function saveSettings(s) { const clean = sanitize(s); await store.cmd("SET", "gts:settings", JSON.stringify(clean)); return clean; }
 
 const ymd = d => d.toISOString().slice(0, 10);
-function upcomingDays() { const out = [], t = new Date(); t.setUTCHours(0, 0, 0, 0); t.setUTCDate(t.getUTCDate() - 1); for (let i = 0; i <= DAYS_AHEAD; i++) { out.push(ymd(t)); t.setUTCDate(t.getUTCDate() + 1); } return out; }
+// Bookings open through April 30 of the coming tax season (this year's until April 30 has passed),
+// and always at least DAYS_AHEAD days ahead.
+function bookUntil(now = new Date()) {
+  let y = now.getUTCFullYear();
+  if (now > new Date(Date.UTC(y, 3, 30, 23, 59))) y++;
+  const apr = new Date(Date.UTC(y, 3, 30)), min = new Date(now.getTime() + DAYS_AHEAD * 864e5);
+  return ymd(apr > min ? apr : min);
+}
+function upcomingDays() { const out = [], t = new Date(), end = bookUntil(); t.setUTCHours(0, 0, 0, 0); t.setUTCDate(t.getUTCDate() - 1); while (ymd(t) <= end && out.length < 400) { out.push(ymd(t)); t.setUTCDate(t.getUTCDate() + 1); } return out; }
 
 // null if the agent works then, else a reason
 function checkSlot(agent, day, time, len) {
@@ -67,4 +75,4 @@ function checkSlot(agent, day, time, len) {
   if (!isHalf(time) || time < h[0] || time + len > h[1]) return "hours";
   return null;
 }
-module.exports = { SERVICES, PALETTES, DEFAULTS, sanitize, getSettings, saveSettings, upcomingDays, checkSlot };
+module.exports = { SERVICES, PALETTES, DEFAULTS, sanitize, getSettings, saveSettings, upcomingDays, bookUntil, checkSlot };

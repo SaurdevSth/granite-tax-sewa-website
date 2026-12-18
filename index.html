@@ -120,6 +120,31 @@ nav .wrap{display:flex;align-items:center;gap:16px}
 .opt[aria-pressed=true]{border-color:var(--pri);background:color-mix(in srgb,var(--pri) 8%,var(--card));box-shadow:0 0 0 3px color-mix(in srgb,var(--pri) 18%,transparent)}
 .av{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;margin-bottom:10px;font-size:15px}
 .days{display:flex;gap:8px;overflow-x:auto;padding:3px 3px 8px;scroll-snap-type:x mandatory}
+/* month calendar date picker */
+.cal{border:1.5px solid var(--line);border-radius:14px;padding:12px;background:var(--bg);max-width:460px}
+.calhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.calhead b{font-size:16px}
+.calnav{width:40px;height:40px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:600 18px/1 inherit;display:inline-flex;align-items:center;justify-content:center}
+.calnav:disabled{opacity:.35;cursor:not-allowed}
+.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.calgrid .dow{font-size:12px;font-weight:600;color:var(--soft);padding:4px 0}
+.cd{aspect-ratio:1/1;min-height:40px;border-radius:10px;border:1.5px solid transparent;background:var(--card);color:var(--ink);font:600 15px inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;transition:border-color .15s,background .15s}
+.cd:hover:not(:disabled){border-color:color-mix(in srgb,var(--pri) 45%,var(--line))}
+.cd i{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.cd:disabled{background:transparent;color:color-mix(in srgb,var(--soft) 55%,transparent);font-weight:400;cursor:not-allowed}
+.cd:disabled i{display:none}
+.cd[aria-pressed=true]{background:var(--pri);color:var(--onpri);border-color:var(--pri)}
+.cd[aria-pressed=true] i{background:var(--onpri)}
+.cd.today{border-color:var(--line)}
+.calfoot{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--soft)}
+.calfoot button{font:600 14px inherit;color:var(--pri);background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:underline}
+.live{display:inline-flex;align-items:center;gap:6px}.live::before{content:"";width:8px;height:8px;border-radius:50%;background:#2fae6a;box-shadow:0 0 0 3px #2fae6a33}
+.live.off::before{background:#c98a1b;box-shadow:0 0 0 3px #c98a1b33}
+.holdnote{font-size:13px;margin:10px 0 0;color:color-mix(in srgb,#fff 80%,var(--deep))}
+/* upload button: easy to spot for new and returning clients */
+.btn.up{background:var(--accent);color:#1d1a12;border-color:var(--accent)}
+.btn.up:hover{box-shadow:0 8px 20px -8px color-mix(in srgb,var(--accent) 80%,transparent)}
+.nav-up{min-height:40px;padding:8px 14px;font-size:15px}
 .day{flex:none;width:72px;scroll-snap-align:start;text-align:center;padding:10px 4px}
 .day b{font-size:21px}
 .times{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:14px}
@@ -195,7 +220,7 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
 @media(max-width:900px){.booker{grid-template-columns:minmax(0,1fr)}.summary{position:static}.bring .wrap{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.f1{left:3%;top:3%}.f2{right:3%;bottom:3%}.bcard{width:84%}}
 @media(max-width:600px){.float{display:none}.art{aspect-ratio:1/.8}}
-@media(max-width:760px){.hero .wrap,.about .wrap{grid-template-columns:minmax(0,1fr)}.portrait{max-width:260px}.links{display:none}.float{font-size:13px;padding:10px 12px}.fi{width:34px;height:34px}.nav-cta{padding:9px 16px;font-size:15px}.long{display:none}}
+@media(max-width:760px){.hero .wrap,.about .wrap{grid-template-columns:minmax(0,1fr)}.portrait{max-width:260px}.links{display:none}.float{font-size:13px;padding:10px 12px}.fi{width:34px;height:34px}.nav-cta{padding:9px 16px;font-size:15px}.nav-up{padding:8px 10px}.nav-up .long{display:none}.long{display:none}}
 @media(prefers-reduced-motion:no-preference){
   html{scroll-behavior:smooth}
   .float{animation:hover 7s ease-in-out infinite}.f2{animation-delay:-3.5s}
@@ -212,6 +237,7 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
 <nav><div class="wrap">
   <a class="logo" href="#top"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect width="30" height="30" rx="8" style="fill:var(--deep)"/><path d="M5 22l7-11 4 6 3-4 6 9z" style="fill:var(--h1a)"/><circle cx="21" cy="9" r="2.6" style="fill:var(--accent)"/></svg>Granite Tax Sewa</a>
   <div class="links"><a href="#services">Services</a><a href="#book">Booking</a><a href="#about">About</a><a href="#faq">Questions</a><a href="#contact">Contact</a></div>
+  <a class="btn up nav-up" id="navUpload" href="#" target="_blank" rel="noopener" hidden aria-label="Upload documents"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg><span class="long">Upload</span></a>
   <a class="btn nav-cta" href="#book">Book<span class="long"> appointment</span></a>
 </div></nav>
 
@@ -220,7 +246,7 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
     <p class="eyebrow">Tax preparation and consultations</p>
     <h1>Clear, careful tax help from an IRS Enrolled Agent.</h1>
     <p class="lede">Granite Tax Sewa prepares year-end returns and offers one-on-one consultations for individuals, families, self-employed people, businesses, trusts, corporations and nonprofit organizations. We explain every step, so you leave knowing exactly where you stand.</p>
-    <div class="cta"><a class="btn" href="#book">Book an appointment <span class="arr">→</span></a><a class="btn ghost" id="uploadBtn" href="#" target="_blank" rel="noopener" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg><span>Upload documents</span></a><a class="btn ghost" href="#services">View services</a></div>
+    <div class="cta"><a class="btn" href="#book">Book an appointment <span class="arr">→</span></a><a class="btn up" id="uploadBtn" href="#" target="_blank" rel="noopener" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg><span>Upload documents</span></a><a class="btn ghost" href="#services">View services</a></div>
     <p class="taxday"><span class="dot"></span><span>Tax Day is <b id="tdDate">April 15</b>, <b id="tdDays">soon</b>.</span></p>
   </div>
   <div class="art">
@@ -236,7 +262,7 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
 <div class="trust"><div class="wrap">
   <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>IRS Enrolled Agent led</div>
   <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 010 7M18.5 14.8c1.6.8 2.6 2.5 3 5.2"/></svg>Individuals, families and businesses</div>
-  <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/></svg>In person or by video</div>
+  <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="13" height="12" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5"/></svg>In person and virtual</div>
   <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v12H8l-4 3z"/><path d="M8 9h8M8 13h5"/></svg>Help with IRS letters</div>
 </div></div>
 
@@ -261,7 +287,7 @@ footer .wrap{display:flex;gap:16px;justify-content:space-between;flex-wrap:wrap}
       <div id="agentStep"></div>
       <div class="step"><h3><span class="num">1</span>Choose a service</h3><div class="opts" id="services2"></div></div>
       <div class="step"><h3><span class="num">2</span>Pick a date and time</h3>
-        <div class="days" id="days" aria-label="Available days"></div>
+        <div class="cal" id="days" aria-label="Choose a date"></div>
         <div class="times" id="times"></div><p class="muted" id="timeHint">Choose a service and a day to see open times.</p></div>
       <form class="step" id="form" novalidate><h3><span class="num">3</span>Your details</h3>
         <div class="row">
@@ -427,10 +453,31 @@ function hoursLines(hours){ // Monday first, consecutive days with the same hour
     const a=DAYN[order[i]],b=DAYN[order[j]],h=hours&&hours[order[i]],days=i===j?a:a+(j===i+1?" and ":" to ")+b;
     out.push(days+", "+(Array.isArray(h)?clock(h[0])+" to "+clock(h[1]):"closed"));i=j+1}
   return out}
-const st={agent:AGENTS[0].id,service:null,day:null,time:null,done:null,busy:false};
+const st={agent:AGENTS[0].id,service:null,day:null,time:null,done:null,busy:false,month:null,held:null,live:null};
+// a random id for this visitor, so the time they pick can be held for them while they fill in the form
+const TOKEN=(()=>{try{let t=sessionStorage.getItem("gts-token");if(!/^[a-z0-9]{8,40}$/.test(t||"")){t=Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(36).padStart(2,"0")).join("").slice(0,20);sessionStorage.setItem("gts-token",t)}return t}catch(e){return Math.random().toString(36).slice(2,14)+Date.now().toString(36)}})();
+// bookings open through April 30 of the coming tax season (same rule as the server)
+function bookUntil(){const n=new Date();let y=n.getFullYear();if(n>new Date(y,3,30,23,59))y++;const a=new Date(y,3,30),m=new Date();m.setDate(m.getDate()+62);m.setHours(0,0,0,0);return a>m?a:m}
+let UNTIL=null;
 const AG=()=>AGENTS.find(a=>a.id===st.agent)||AGENTS[0];
 const hoursOn=(a,d)=>{const h=a.hours&&a.hours[d.getDay()];return h&&!(a.daysOff||[]).includes(ymd(d))?h:null};
-function days(){const out=[],d=new Date();d.setHours(0,0,0,0);for(let i=0;out.length<CONFIG.daysAhead&&i<60;i++){const x=new Date(d);x.setDate(d.getDate()+i);const h=hoursOn(AG(),x);if(h&&!(i===0&&new Date().getHours()>=h[1]-1))out.push(x)}return out}
+function lastDay(){const u=UNTIL?new Date(UNTIL+"T00:00:00"):bookUntil();return u}
+// can this date be booked at all (open that day, not past, within the booking window)?
+function dayOpen(x){const t=new Date();t.setHours(0,0,0,0);if(x<t||x>lastDay())return false;const h=hoursOn(AG(),x);if(!h)return false;
+  if(+x===+t&&new Date().getHours()>=h[1]-1)return false;if(st.service)return slots(ymd(x)).some(s=>!s.off);return true}
+function days(){const out=[],d=new Date();d.setHours(0,0,0,0);const end=lastDay();for(let i=0;i<400;i++){const x=new Date(d);x.setDate(d.getDate()+i);if(x>end)break;if(dayOpen(x))out.push(x)}return out}
+function calHTML(){
+  const t=new Date();t.setHours(0,0,0,0);const first=new Date(t.getFullYear(),t.getMonth(),1),end=lastDay(),lastM=new Date(end.getFullYear(),end.getMonth(),1);
+  if(!st.month){const d=st.day?new Date(st.day+"T00:00:00"):(days()[0]||t);st.month=new Date(d.getFullYear(),d.getMonth(),1)}
+  const m=st.month,y=m.getFullYear(),mo=m.getMonth(),startPad=(new Date(y,mo,1).getDay()+6)%7,n=new Date(y,mo+1,0).getDate();
+  let cells=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(d=>`<span class="dow" aria-hidden="true">${d}</span>`).join("");
+  for(let i=0;i<startPad;i++)cells+="<span></span>";
+  for(let d=1;d<=n;d++){const x=new Date(y,mo,d),k=ymd(x),open=dayOpen(x);
+    cells+=`<button type="button" class="cd${+x===+t?" today":""}" data-d="${k}" aria-pressed="${st.day===k}" ${open?"":"disabled"} aria-label="${esc(x.toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"}))}${open?"":" (not available)"}">${d}<i aria-hidden="true"></i></button>`}
+  const next=days()[0];
+  return `<div class="calhead"><button type="button" class="calnav" data-m="-1" aria-label="Previous month" ${m<=first?"disabled":""}>‹</button><b aria-live="polite">${esc(m.toLocaleDateString(undefined,{month:"long",year:"numeric"}))}</b><button type="button" class="calnav" data-m="1" aria-label="Next month" ${m>=lastM?"disabled":""}>›</button></div>
+  <div class="calgrid">${cells}</div>
+  <div class="calfoot">${next?`<button type="button" data-d="${ymd(next)}" data-jump="1">Next available: ${esc(next.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"}))}</button>`:"<span>No open dates</span>"}<span>Booking open through ${esc(end.toLocaleDateString(undefined,{month:"long",day:"numeric"}))}</span>${MODE==="email"?`<span class="live${st.live===false?" off":""}" title="Open times refresh automatically">${st.live===false?"Reconnecting…":"Live availability"}</span>`:""}</div>`}
 function slots(dayStr){
   const [y,m,dd]=dayStr.split("-").map(Number),dt=new Date(y,m-1,dd),h=hoursOn(AG(),dt);if(!h)return [];
   const len=(SERVICES.find(s=>s.id===st.service)?.mins||60)/60,step=CONFIG.slotMinutes/60,now=new Date(),out=[];
@@ -439,19 +486,48 @@ function slots(dayStr){
     const taken=bookings.some(b=>(!b.agent||b.agent===st.agent)&&b.day===dayStr&&t<Number(b.time)+Number(b.len)&&Number(b.time)<t+len);
     out.push({t,off:taken||start<=now})}
   return out}
-async function loadBusy(){ // email mode: cross out times other people have booked
-  if(MODE!=="email")return;
-  try{const r=await fetch(CONFIG.busyEndpoint+"?agent="+encodeURIComponent(st.agent),{cache:"no-store"});const j=await r.json();if(Array.isArray(j.busy)){bookings=j.busy.filter(b=>b&&typeof b.day==="string");render()}}catch(e){}}
+let busyReq=0;
+async function loadBusy(){ // email mode: cross out times that are booked, held by someone else, or busy in the calendar
+  if(MODE!=="email")return;const my=++busyReq;
+  try{const r=await fetch(CONFIG.busyEndpoint+"?agent="+encodeURIComponent(st.agent)+"&token="+TOKEN,{cache:"no-store"});const j=await r.json();
+    if(my!==busyReq)return; // an older answer arriving late
+    if(!Array.isArray(j.busy))throw 0;
+    const before=JSON.stringify(bookings);bookings=j.busy.filter(b=>b&&typeof b.day==="string");if(typeof j.until==="string")UNTIL=j.until;
+    const wasLive=st.live;st.live=j.calendarOk!==false;
+    // the time this visitor picked was just taken (for example Sachet added it to the calendar)
+    if(st.time!=null&&st.day&&!st.done&&slots(st.day).some(s=>s.t===st.time&&s.off)){st.time=null;st.held=null;st.note="Sorry, the time you picked is no longer available. Please choose another.";render();return}
+    if(before!==JSON.stringify(bookings)||wasLive!==st.live)render()}
+  catch(e){if(my===busyReq&&st.live!==false){st.live=false;render()}}}
+// keep open times fresh: every 8 seconds while the booking section is on screen and the tab is open
+let bookVisible=false;
+if(MODE==="email"){
+  new IntersectionObserver(es=>{const v=es.some(e=>e.isIntersecting);if(v&&!bookVisible)loadBusy();bookVisible=v},{rootMargin:"300px"}).observe($("#book"));
+  setInterval(()=>{if(document.visibilityState==="visible"&&bookVisible&&!st.done)loadBusy()},8000);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")loadBusy()});
+  window.addEventListener("focus",loadBusy);
+}
+// hold the picked time for this visitor while they fill in their details
+async function holdTime(){
+  if(MODE!=="email"||st.time==null||!st.day||!st.service)return;
+  const want={day:st.day,time:st.time,service:st.service,agent:st.agent};
+  try{const r=await fetch("/api/hold",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:want.agent,day:want.day,time:want.time,serviceId:want.service,token:TOKEN})});const j=await r.json().catch(()=>({}));
+    if(st.day!==want.day||st.time!==want.time||st.service!==want.service)return; // they picked something else meanwhile
+    if(j.ok){st.held={...want,until:Date.now()+(j.minutes||7)*6e4};renderSummary();return}
+    if(j.taken){bookings.push({agent:want.agent,day:want.day,time:want.time,len:(SERVICES.find(x=>x.id===want.service)?.mins||60)/60});st.time=null;st.held=null;st.note="Sorry, someone else just took that time. Please choose another.";render();loadBusy();return}
+    if(j.error==="calendar_check"){st.time=null;st.held=null;st.note="We couldn't check Sachet's calendar just now. Please try again in a moment, or call us.";render();return}
+  }catch(e){}}
+function releaseHold(day){if(MODE==="email"&&day)fetch("/api/hold",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:st.agent,day,token:TOKEN,release:true}),keepalive:true}).catch(()=>{})}
+setInterval(()=>{if(st.held&&!st.done&&document.visibilityState==="visible"&&st.held.until-Date.now()<2.5*6e4)holdTime()},30000);
 function opt(on,inner,attr,cls="opt"){return `<button type="button" class="${cls}" ${attr} aria-pressed="${on}">${inner}</button>`}
 const initials=n=>esc(n.replace(/,.*$/,"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,2).toUpperCase());
 function render(){
   $("#agentStep").innerHTML=AGENTS.length===1?`<div class="who"><span class="av">${initials(AGENTS[0].name)}</span><div><b>${esc(AGENTS[0].name)}</b><span>${esc(AGENTS[0].role||"")}</span></div></div>`
     :`<div class="step"><h3>Who would you like to meet?</h3><div class="opts">${AGENTS.map(a=>opt(st.agent===a.id,`<span class="av" style="background:var(--deep)">${initials(a.name)}</span><b>${esc(a.name)}</b><span>${esc(a.role||"")}</span>`,`data-a="${esc(a.id)}"`)).join("")}</div></div>`;
   $("#services2").innerHTML=SERVICES.map(s=>opt(st.service===s.id,`<b>${esc(s.name)}</b><span>${s.mins} minutes</span>`,`data-s="${s.id}"`)).join("");
-  $("#days").innerHTML=days().map(d=>{const k=ymd(d);return opt(st.day===k,`<span>${d.toLocaleDateString(undefined,{weekday:"short"})}</span><br><b>${d.getDate()}</b><br><span>${d.toLocaleDateString(undefined,{month:"short"})}</span>`,`data-d="${k}"`,"opt day")}).join("");
+  $("#days").innerHTML=calHTML();
   const ready=st.service&&st.day,sl=ready?slots(st.day):[];
   $("#times").innerHTML=sl.map(s=>`<button type="button" class="opt time" data-t="${s.t}" aria-pressed="${st.time===s.t}" ${s.off?"disabled":""}>${fmtTime(s.t)}</button>`).join("");
-  $("#timeHint").textContent=!ready?"Choose a service and a day to see open times.":sl.some(s=>!s.off)?"Crossed-out times are already booked.":"No open times this day. Please try another day.";
+  $("#timeHint").textContent=st.note?st.note:!ready?"Choose a service and a day to see open times.":sl.some(s=>!s.off)?"Crossed-out times are already taken. Open times update live.":"No open times this day. Please try another day.";
   renderSummary()}
 const gcal=b=>{const [y,m,d]=b.day.split("-").map(Number),s=new Date(y,m-1,d,Math.floor(b.time),Math.round((b.time%1)*60)),e=new Date(s.getTime()+b.len*36e5),
   f=x=>x.getFullYear()+pad(x.getMonth()+1)+pad(x.getDate())+"T"+pad(x.getHours())+pad(x.getMinutes())+"00";
@@ -462,7 +538,7 @@ function renderSummary(){
   <ul class="next"><li>${MODE==="demo"?"Demo mode: this booking is saved in this browser only.":"A confirmation email is on its way to "+esc(b.email)+"."}</li><li>Sachet may call or email you before the day if anything is needed.</li><li>Need to change it? Reply to the confirmation email or call the office with your reference.${b.cancelUrl?` Or <a href="${esc(b.cancelUrl)}" style="color:inherit">cancel this booking</a>.`:""}</li></ul>
   ${UPLOAD.url?`<a class="upbtn" href="${esc(UPLOAD.url)}" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>${esc(UPLOAD.label)}</a>`:""}<a class="calbtn" href="${esc(gcal(b))}" target="_blank" rel="noopener">Add to Google Calendar →</a><button class="btn ghost" id="again" type="button">Book another</button></div>`;return}
   const sv=SERVICES.find(x=>x.id===st.service);
-  s.innerHTML=`<h3>Your appointment</h3><dl><dt>With</dt><dd>${esc(AG().name)}</dd><dt>Service</dt><dd>${sv?esc(sv.name):"Not chosen"}</dd><dt>Date</dt><dd>${st.day?esc(fmtDay(st.day)):"Not chosen"}</dd><dt>Time</dt><dd>${st.time!=null?fmtTime(st.time):"Not chosen"}</dd></dl><button class="btn" id="confirm" type="button" ${sv&&st.day&&st.time!=null&&!st.busy?"":"disabled"}>${st.busy?"Booking...":"Confirm booking"}</button><p class="err" id="eSubmit" style="color:#ffd9d9"></p>`}
+  s.innerHTML=`<h3>Your appointment</h3><dl><dt>With</dt><dd>${esc(AG().name)}</dd><dt>Service</dt><dd>${sv?esc(sv.name):"Not chosen"}</dd><dt>Date</dt><dd>${st.day?esc(fmtDay(st.day)):"Not chosen"}</dd><dt>Time</dt><dd>${st.time!=null?fmtTime(st.time):"Not chosen"}</dd></dl><button class="btn" id="confirm" type="button" ${sv&&st.day&&st.time!=null&&!st.busy?"":"disabled"}>${st.busy?"Booking...":"Confirm booking"}</button>${st.held&&st.time!=null&&st.held.day===st.day&&st.held.time===st.time?`<p class="holdnote">We're holding this time for you while you fill in your details.</p>`:""}<p class="err" id="eSubmit" style="color:#ffd9d9"></p>`}
 function check(){
   const v={name:$("#fName").value.trim(),phone:$("#fPhone").value.trim(),email:$("#fEmail").value.trim()};
   const e={name:v.name.length<2?"Please enter your name.":"",phone:v.phone.replace(/\D/g,"").length<7?"Please enter a phone number we can reach you on.":"",email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)?"":"Please enter an email like name@example.com."};
@@ -473,19 +549,22 @@ async function confirmBooking(){
   const sv=SERVICES.find(x=>x.id===st.service);
   const rec={ref:"GT-"+Math.random().toString(36).slice(2,7).toUpperCase(),agent:st.agent,serviceId:sv.id,service:sv.name,day:st.day,time:st.time,len:sv.mins/60,timeLabel:fmtTime(st.time),dayLabel:fmtDay(st.day),...v,note:$("#fNote").value.trim(),video:$("#fVideo").checked};
   if(MODE==="email"){st.busy=true;renderSummary();
-    try{const r=await fetch(CONFIG.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...rec,website:$("#fSite").value})});const j=await r.json().catch(()=>({}));
+    try{const r=await fetch(CONFIG.endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...rec,token:TOKEN,website:$("#fSite").value})});const j=await r.json().catch(()=>({}));
       st.busy=false;
       if(j.taken){bookings.push({agent:rec.agent,day:rec.day,time:rec.time,len:rec.len});st.time=null;render();$("#eSubmit").textContent="Sorry, that time was just booked by someone else. Please pick another time.";loadBusy();return}
-      if(!r.ok||!j.ok)throw 0;rec.ref=String(j.ref||rec.ref);if(typeof j.cancelUrl==="string"&&j.cancelUrl.startsWith("https://"))rec.cancelUrl=j.cancelUrl}
+      if(j.error==="calendar_check"){renderSummary();$("#eSubmit").textContent="We couldn't double-check Sachet's calendar just now, so nothing was booked. Please try again in a moment, or call us.";return}
+      if(!r.ok||!j.ok)throw 0;st.held=null;rec.ref=String(j.ref||rec.ref);if(typeof j.cancelUrl==="string"&&j.cancelUrl.startsWith("https://"))rec.cancelUrl=j.cancelUrl}
     catch(e){st.busy=false;renderSummary();$("#eSubmit").textContent="We couldn't send your booking. Please try again, or call us.";return}}
   bookings.push({agent:rec.agent,day:rec.day,time:rec.time,len:rec.len,ref:rec.ref});if(MODE==="demo")save(bookings);st.done=rec;$("#form").reset();render();$("#summary").scrollIntoView({block:"nearest"})}
 document.addEventListener("click",ev=>{
   const b=ev.target.closest("#book button");if(!b)return;
-  if(b.dataset.a){st.agent=b.dataset.a;st.time=null;if(!days().some(d=>ymd(d)===st.day))st.day=null;render();loadBusy();return}
-  else if(b.dataset.s){st.service=b.dataset.s;st.time=null}
-  else if(b.dataset.d){st.day=b.dataset.d;st.time=null}
-  else if(b.dataset.t){st.time=Number(b.dataset.t)}
-  else if(b.id==="again"){st.done=null;st.time=null}
+  st.note="";
+  if(b.dataset.a){releaseHold(st.held&&st.held.day);st.held=null;st.agent=b.dataset.a;st.time=null;st.month=null;if(!days().some(d=>ymd(d)===st.day))st.day=null;render();loadBusy();return}
+  else if(b.dataset.m){const m=st.month;st.month=new Date(m.getFullYear(),m.getMonth()+Number(b.dataset.m),1)}
+  else if(b.dataset.s){releaseHold(st.held&&st.held.day);st.held=null;st.service=b.dataset.s;st.time=null;if(st.day&&!dayOpen(new Date(st.day+"T00:00:00")))st.day=null}
+  else if(b.dataset.d){if(st.held&&st.held.day!==b.dataset.d){releaseHold(st.held.day);st.held=null}st.day=b.dataset.d;st.time=null;if(b.dataset.jump){const x=new Date(st.day+"T00:00:00");st.month=new Date(x.getFullYear(),x.getMonth(),1)}loadBusy()}
+  else if(b.dataset.t){st.time=Number(b.dataset.t);render();holdTime();return}
+  else if(b.id==="again"){st.done=null;st.time=null;st.held=null}
   else if(b.id==="confirm"){confirmBooking();return}
   else return;
   render()});
@@ -500,11 +579,11 @@ if(MODE==="cal"){ // Sachet's Cal.com calendar replaces the built-in form
 }else if(MODE==="email"){render();
   fetch(CONFIG.settingsEndpoint,{cache:"no-store"}).then(r=>r.json()).then(j=>{
     if(j.palette&&!new URLSearchParams(location.search).get("palette"))root.dataset.palette=j.palette;
-    if(typeof j.uploadUrl==="string"&&/^https:\/\//.test(j.uploadUrl)){UPLOAD.url=j.uploadUrl;UPLOAD.label=j.uploadLabel||"Upload documents";const u=$("#uploadBtn");u.href=UPLOAD.url;u.querySelector("span").textContent=UPLOAD.label;u.hidden=false}
+    if(typeof j.uploadUrl==="string"&&/^https:\/\//.test(j.uploadUrl)){UPLOAD.url=j.uploadUrl;const lb=String(j.uploadLabel||"Upload documents").trim();UPLOAD.label=lb.charAt(0).toUpperCase()+lb.slice(1);const u=$("#uploadBtn");u.href=UPLOAD.url;u.querySelector("span").textContent=UPLOAD.label;u.hidden=false;const nu=$("#navUpload");nu.href=UPLOAD.url;nu.setAttribute("aria-label",UPLOAD.label);nu.title=UPLOAD.label;nu.hidden=false}
     if(Array.isArray(j.agents)&&j.agents[0]&&j.agents[0].hours){const ht=$("#hoursTxt");ht.textContent="";hoursLines(j.agents[0].hours).forEach((l,i)=>{if(i)ht.append(document.createElement("br"));ht.append(l)})}
     if(Array.isArray(j.agents)&&j.agents.length){AGENTS=j.agents;if(!AGENTS.some(a=>a.id===st.agent))st.agent=AGENTS[0].id}
     render();loadBusy()}).catch(()=>{});
-  setInterval(loadBusy,60000)}
+}
 else render()
 }
 </script>

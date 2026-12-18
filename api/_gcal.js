@@ -88,19 +88,26 @@ function localParts(ms) {
     .formatToParts(new Date(ms)).map(x => [x.type, x.value]));
   return { day: `${p.year}-${p.month}-${p.day}`, time: Number(p.hour) + Number(p.minute) / 60 };
 }
-async function busyBlocks(agent, days = 63, maxAgeMs = 30000) {
+async function busyBlocks(agent, days = 63, maxAgeMs = 10000) {
   const cal = calFor(agent);
   if (!configured() || !cal) return [];
   const hit = fbCache.get(cal);
-  if (hit && Date.now() - hit.at < maxAgeMs) return hit.blocks;
-  const timeMin = new Date(Date.now() - 864e5).toISOString(), timeMax = new Date(Date.now() + days * 864e5).toISOString();
-  const r = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
-    method: "POST", headers: { Authorization: "Bearer " + (await token()), "Content-Type": "application/json" },
-    body: JSON.stringify({ timeMin, timeMax, items: [{ id: cal }] })
-  });
-  const j = await r.json().catch(() => ({}));
-  const c = j.calendars && j.calendars[cal];
-  if (!r.ok || !c || (c.errors && c.errors.length)) throw new Error("gcal freebusy: " + r.status + " " + JSON.stringify((c && c.errors) || j.error || ""));
+  if (hit && hit.days >= days && Date.now() - hit.at < maxAgeMs) return hit.blocks;
+  // Google answers at most about two months per freeBusy request, so ask in 56-day pieces, all at once
+  const auth = "Bearer " + (await token()), start = Date.now() - 864e5, end = Date.now() + days * 864e5, CHUNK = 56 * 864e5, parts = [];
+  for (let t = start; t < end; t += CHUNK) parts.push([t, Math.min(t + CHUNK, end)]);
+  let answers;
+  try { answers = await Promise.all(parts.map(async ([a, b]) => {
+    const r = await fetch("https://www.googleapis.com/calendar/v3/freeBusy", {
+      method: "POST", headers: { Authorization: auth, "Content-Type": "application/json" },
+      body: JSON.stringify({ timeMin: new Date(a).toISOString(), timeMax: new Date(b).toISOString(), items: [{ id: cal }] })
+    });
+    const j = await r.json().catch(() => ({}));
+    const c = j.calendars && j.calendars[cal];
+    if (!r.ok || !c || (c.errors && c.errors.length)) throw new Error("gcal freebusy: " + r.status + " " + JSON.stringify((c && c.errors) || j.error || ""));
+    return c.busy || [];
+  })); } catch (e) { if (hit) e.stale = hit.blocks; throw e; } // callers can still show the last known busy times
+  const c = { busy: [].concat(...answers) };
   const seen = new Set(), blocks = [], STEP = 18e5;
   for (const b of c.busy || []) {
     const s = Date.parse(b.start), e = Date.parse(b.end);
@@ -109,7 +116,7 @@ async function busyBlocks(agent, days = 63, maxAgeMs = 30000) {
       if (!seen.has(k)) { seen.add(k); blocks.push({ day: l.day, time: Math.floor(l.time * 2) / 2, len: 0.5 }); }
     }
   }
-  fbCache.set(cal, { at: Date.now(), blocks });
+  fbCache.set(cal, { at: Date.now(), days, blocks });
   return blocks;
 }
 

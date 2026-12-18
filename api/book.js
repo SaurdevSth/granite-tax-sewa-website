@@ -3,7 +3,7 @@
 const store = require("./_store");
 const mail = require("./_mail");
 const gcal = require("./_gcal");
-const { SERVICES, getSettings, checkSlot } = require("./_rules");
+const { SERVICES, getSettings, checkSlot, upcomingDays } = require("./_rules");
 
 const clean = (v, max = 300) => String(v == null ? "" : v).replace(/[\r\n]+/g, " ").trim().slice(0, max);
 const fmtTime = t => { const H = Math.floor(t), M = Math.round((t - H) * 60); return ((H + 11) % 12 + 1) + ":" + String(M).padStart(2, "0") + " " + (H < 12 ? "AM" : "PM"); };
@@ -34,12 +34,14 @@ module.exports = async (req, res) => {
   const when = fmtDay(day) + " at " + fmtTime(time);
   const rec = { ref, agent, serviceId: b.serviceId, service: svc.name, day, time, len, when, name, email, phone, note, video: !!b.video, created: new Date().toISOString(), status: "booked" };
 
-  try { // already busy in the agent's Google Calendar (events added by hand too)? Fresh check, no cache.
-    const cal = await gcal.busyBlocks(ag, 63, 0);
-    if (cal.some(x => x.day === day && x.time < time + len && time < x.time + x.len)) return res.status(409).json({ ok: false, taken: true });
-  } catch (e) { console.error("freebusy check failed", e && e.message); }
+  // Already busy in the agent's Google Calendar (events added by hand too)? Fresh check, no cache.
+  // Fail-safe: if the calendar can't be checked right now, don't take the booking.
+  let cal;
+  try { cal = await gcal.busyBlocks(ag, upcomingDays().length + 1, 0); }
+  catch (e) { console.error("freebusy check failed", e && e.message); return res.status(503).json({ ok: false, error: "calendar_check" }); }
+  if (cal.some(x => x.day === day && x.time < time + len && time < x.time + x.len)) return res.status(409).json({ ok: false, taken: true });
   try {
-    if (!(await store.reserve(agent, day, time, len, ref))) return res.status(409).json({ ok: false, taken: true });
+    if (!(await store.reserve(agent, day, time, len, ref, b.token))) return res.status(409).json({ ok: false, taken: true });
     await store.saveBooking(rec);
   } catch (e) {
     console.error("store failed", e && e.message);
