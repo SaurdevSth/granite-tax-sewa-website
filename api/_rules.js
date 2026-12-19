@@ -4,8 +4,8 @@ const store = require("./_store");
 
 const SERVICES = {
   return: { name: "Year-end tax return", mins: 60 },
-  business: { name: "Self-employed and business", mins: 90 },
-  consult: { name: "Tax consultation", mins: 30 },
+  business: { name: "Self-employed and business", mins: 60 },
+  consult: { name: "Tax consultation", mins: 60 },
   irs: { name: "IRS notice help", mins: 60 }
 };
 const PALETTES = ["spruce", "himalaya", "terracotta"];

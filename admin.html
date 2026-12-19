@@ -9,6 +9,7 @@
 <style>
 :root{color-scheme:light;--pri:#2c5f5d;--bg:#f4f7f6;--card:#fff;--ink:#1d2b2e;--soft:#5b6b6e;--line:#dbe5e1;--bad:#b23b3b;--ok:#2f7a4f}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif}
 header{background:var(--pri);color:#fff;padding:14px max(4vw,16px);display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 header b{font-size:18px;margin-right:auto}
@@ -44,6 +45,10 @@ label input[type=text],label input[type=password]{display:block;width:100%;margi
 .pal label{border:2px solid var(--line);border-radius:14px;padding:14px;cursor:pointer;display:flex;gap:12px;align-items:center}
 .pal label:has(input:checked){border-color:var(--ink)}
 .sw{width:48px;height:48px;border-radius:12px;flex:none}
+.blk{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:12px}
+.blk label{display:flex;flex-direction:column;gap:4px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.tag.ok{background:#e3f2e9;color:#1f6b40}.tag.no{background:#fbeaea;color:#9c2f2f}.tag.site{background:#e8eef7;color:#2b4f80}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th{text-align:left;color:var(--soft);font-weight:600;font-size:13px;padding:8px}
 td{padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
@@ -70,6 +75,7 @@ tr.cancelled td:last-child{text-decoration:none}
     <div class="tabs" role="group" aria-label="Sections">
       <button type="button" data-tab="bookings" aria-pressed="true">Bookings</button>
       <button type="button" data-tab="agents" aria-pressed="false">Agents and availability</button>
+      <button type="button" data-tab="block" aria-pressed="false">Block time and calendar</button>
       <button type="button" data-tab="colours" aria-pressed="false">Site settings</button>
     </div>
 
@@ -82,6 +88,24 @@ tr.cancelled td:last-child{text-decoration:none}
       <p class="muted" id="calStatus" style="margin:8px 0 0"></p>
       <div class="head" style="margin-top:8px"><div><h2>Agents and availability</h2><p class="muted">Set the weekly hours and days off for each agent. Customers can only book inside these hours.</p></div><button type="button" id="addAgent">Add agent</button></div>
       <div id="agents"></div>
+    </section>
+
+    <section id="tab-block" hidden>
+      <div class="card"><h2>Block time</h2><p class="muted">Blocked time disappears from the website immediately and is added to Google Calendar as a Busy event. Use it for meetings, lunch or a day off.</p>
+        <div class="blk">
+          <label id="blkAgentWrap">Agent<select id="blkAgent"></select></label>
+          <label>Date<input type="date" id="blkDay"></label>
+          <label class="chk" style="flex-direction:row;align-self:center;margin-top:18px"><input type="checkbox" id="blkAll">Whole day</label>
+          <label>From<select id="blkFrom"></select></label>
+          <label>To<select id="blkTo"></select></label>
+          <label style="flex:1 1 200px">Note (optional, shown only in your calendar)<input type="text" id="blkNote" maxlength="80" placeholder="e.g. Lunch, meeting"></label>
+          <button type="button" id="blkAdd">Block this time</button>
+        </div>
+        <p class="msg" id="blkMsg" style="margin-top:8px"></p>
+        <h3 style="margin-top:16px">Upcoming blocked time</h3>
+        <div id="blocks"></div></div>
+      <div class="card"><div class="head"><div><h2>Calendar check</h2><p class="muted">What the website sees in Google Calendar over the next 30 days. If something you added isn't listed, it went into a different calendar.</p></div><button type="button" class="ghost" id="calCheck">Check now</button></div>
+        <div id="calOut"><p class="muted">Press Check now.</p></div></div>
     </section>
 
     <section id="tab-colours" hidden>
@@ -121,7 +145,7 @@ async function load(){
   const j=await api({action:"load"});S=j.settings;CAL=j.calendar||CAL;dirty=false;
   $("#calStatus").innerHTML=CAL.connected&&CAL.defaultCalendar?`Google Calendar connected: new bookings go into <b>${esc(CAL.defaultCalendar)}</b> with reminders 30 minutes and 1 day before.`:CAL.connected?"Google Calendar key is set, but GOOGLE_CALENDAR_ID is missing.":"Google Calendar isn't connected yet (see SETUP.md).";
   $("#login").hidden=true;$("#app").hidden=false;$("#bar").hidden=false;$("#logout").hidden=false;msg("");
-  renderBookings(j.bookings);renderAgents();renderPal();renderUpload()}
+  BLOCKS=j.blocks||[];renderBookings(j.bookings);renderAgents();renderPal();renderUpload();renderBlockForm();renderBlocks()}
 
 function renderBookings(list){
   const names=Object.fromEntries(S.agents.map(a=>[a.id,a.name]));
@@ -172,6 +196,42 @@ $("#bookings").addEventListener("click",async e=>{const t=e.target.closest("[dat
   if(!t.classList.contains("sure")){t.classList.add("sure");t.textContent="Click again to cancel";setTimeout(()=>{if(t.isConnected){t.classList.remove("sure");t.textContent="Cancel"}},4000);return}
   t.disabled=true;try{await api({action:"cancel",ref:t.dataset.cancel});const j=await api({action:"load"});renderBookings(j.bookings);msg("Booking cancelled. The time is open again.","ok")}catch(err){t.disabled=false;msg(err.message,"bad")}});
 
+// ---- Block time and calendar check ----
+let BLOCKS=[];
+const dLabel=d=>new Date(d+"T12:00:00").toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+function renderBlockForm(){
+  const multi=S.agents.length>1;$("#blkAgentWrap").hidden=!multi;
+  $("#blkAgent").innerHTML=S.agents.map(a=>`<option value="${esc(a.id)}">${esc(a.name)}</option>`).join("");
+  if(!$("#blkFrom").options.length){$("#blkFrom").innerHTML=TIMES.slice(0,-1).map(t=>`<option value="${t}" ${t===12?"selected":""}>${fmtT(t)}</option>`).join("");
+    $("#blkTo").innerHTML=TIMES.slice(1).map(t=>`<option value="${t}" ${t===13?"selected":""}>${fmtT(t)}</option>`).join("")}
+  const d=$("#blkDay");if(!d.min){const t=new Date();d.min=t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");if(!d.value)d.value=d.min}}
+function renderBlocks(){
+  const names=Object.fromEntries(S.agents.map(a=>[a.id,a.name]));
+  $("#blocks").innerHTML=BLOCKS.length?`<table><thead><tr><th>When</th><th>Note</th><th></th></tr></thead><tbody>${BLOCKS.map(k=>`<tr><td><b>${esc(dLabel(k.day))}</b>, ${k.allDay?"whole day":esc(fmtT(k.from)+" to "+fmtT(k.to))}${S.agents.length>1?`<br><span class="muted">${esc(names[k.agent]||k.agent)}</span>`:""}</td><td>${esc(k.note||"")}${k.gcalFailed?'<br><span class="muted">Not added to Google Calendar</span>':""}</td><td style="text-align:right"><button type="button" class="danger" data-unblock="${esc(k.id)}">Remove</button></td></tr>`).join("")}</tbody></table>`:'<p class="muted">Nothing blocked.</p>'}
+$("#blkAll").addEventListener("change",e=>{$("#blkFrom").disabled=$("#blkTo").disabled=e.target.checked});
+$("#blkAdd").addEventListener("click",async()=>{const m=$("#blkMsg"),b=$("#blkAdd");
+  const body={action:"block",agent:$("#blkAgent").value,day:$("#blkDay").value,allDay:$("#blkAll").checked,from:+$("#blkFrom").value,to:+$("#blkTo").value,note:$("#blkNote").value};
+  if(!body.day){m.className="msg bad";m.textContent="Pick a date.";return}
+  if(!body.allDay&&body.to<=body.from){m.className="msg bad";m.textContent="The end time must be after the start time.";return}
+  b.disabled=true;m.className="msg";m.textContent="Blocking...";
+  try{const j=await api(body);BLOCKS.push(j.block);BLOCKS.sort((a,c)=>(a.day+String(a.from).padStart(5,"0")).localeCompare(c.day+String(c.from).padStart(5,"0")));renderBlocks();$("#blkNote").value="";
+    m.className="msg ok";m.textContent="Blocked. The website no longer offers that time"+(j.block.gcal?", and it's in Google Calendar.":j.block.gcalFailed?". It couldn't be added to Google Calendar.":".")}
+  catch(err){m.className="msg bad";m.textContent=err.message}finally{b.disabled=false}});
+$("#blocks").addEventListener("click",async e=>{const t=e.target.closest("[data-unblock]");if(!t)return;
+  if(!t.classList.contains("sure")){t.classList.add("sure");t.textContent="Click again to remove";setTimeout(()=>{if(t.isConnected){t.classList.remove("sure");t.textContent="Remove"}},4000);return}
+  t.disabled=true;try{await api({action:"unblock",id:t.dataset.unblock});BLOCKS=BLOCKS.filter(k=>k.id!==t.dataset.unblock);renderBlocks();$("#blkMsg").className="msg ok";$("#blkMsg").textContent="Removed. That time is open on the website again."}
+  catch(err){t.disabled=false;$("#blkMsg").className="msg bad";$("#blkMsg").textContent=err.message}});
+$("#calCheck").addEventListener("click",async()=>{const o=$("#calOut"),b=$("#calCheck");b.disabled=true;o.innerHTML='<p class="muted">Checking...</p>';
+  try{const c=(await api({action:"calcheck",agent:S.agents[0].id})).check;
+    if(!c.connected){o.innerHTML=`<p class="msg bad">Google Calendar isn't connected: ${esc(c.issue||"")}</p>`;return}
+    if(c.error){o.innerHTML=`<p class="msg bad">The website couldn't read the calendar: ${esc(c.error)}</p>`;return}
+    const rows=c.events.map(e=>{const when=`<b>${esc(dLabel(e.day))}</b>, ${e.allDay?"all day":esc(fmtT(e.from)+" to "+(e.to>=24?"midnight":fmtT(e.to)))}`;
+      const tag=e.source==="booking"?'<span class="tag site">Website booking</span>':e.source==="block"?'<span class="tag site">Blocked in admin</span>':e.free?'<span class="tag no">Marked Free: doesn\'t block</span>':'<span class="tag ok">Blocks the website</span>';
+      return `<tr><td>${when}</td><td>${esc(e.title)}</td><td>${tag}</td></tr>`}).join("");
+    const free=c.events.filter(e=>e.free&&e.source==="manual").length;
+    o.innerHTML=`<p class="muted">Reading <b>${esc(c.calendarId)}</b>. ${c.events.length} entr${c.events.length===1?"y":"ies"} in the next 30 days.</p>${free?`<p class="msg bad">${free} entr${free===1?"y is":"ies are"} marked Free, so the website still offers those times. In Google Calendar, open the entry and set it to Busy.</p>`:""}${rows?`<table><thead><tr><th>When</th><th>Title</th><th>Website</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="muted">Nothing in this calendar. Entries Sachet added aren\'t here, so they went into a different calendar.</p>'}`}
+  catch(err){o.innerHTML=`<p class="msg bad">${esc(err.message)}</p>`}finally{b.disabled=false}});
+
 $("#save").addEventListener("click",async()=>{
   for(const a of S.agents){if(!a.name.trim()){msg("Every agent needs a name.","bad");return}
     for(let d=0;d<7;d++){const h=a.hours[d];if(h&&h[1]<=h[0]){msg(`${a.name}: ${DAYN[d]} closes before it opens.`,"bad");return}}}
@@ -180,7 +240,7 @@ $("#save").addEventListener("click",async()=>{
   try{const j=await api({action:"save",settings:S});S=j.settings;dirty=false;renderAgents();renderPal();renderUpload();msg("Saved. The website is updated.","ok")}
   catch(err){msg(err.message,"bad")}finally{b.disabled=false}});
 window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=""}});
-if(pw)load().then(()=>{const t=location.hash.slice(1);if(["agents","colours"].includes(t))document.querySelector(`[data-tab=${t}]`).click()}).catch(e=>{if(e.message!=="auth"){$("#loginErr").textContent=e.message}});
+if(pw)load().then(()=>{const t=location.hash.slice(1);if(["agents","colours","block"].includes(t))document.querySelector(`[data-tab=${t}]`).click()}).catch(e=>{if(e.message!=="auth"){$("#loginErr").textContent=e.message}});
 }
 </script>
 </body>

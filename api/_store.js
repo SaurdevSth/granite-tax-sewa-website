@@ -34,7 +34,7 @@ function blocks(time, len) {
 // for a few minutes, so other visitors see it as taken straight away.
 //   gts:hold:<agent>:<YYYY-MM-DD>  field = "HHMM"  value = "<visitor token>|<expires, ms>"
 const holdKey = (agent, day) => `gts:hold:${agent}:${day}`;
-const HOLD_MS = 7 * 60 * 1000;
+const HOLD_MS = 60 * 1000; // 60 seconds, first come first served
 // shared Lua: is block f held by someone other than token? (uses server time)
 const HELD_BY_OTHER = `
 local function nowms() local t = redis.call('TIME') return tonumber(t[1]) * 1000 + math.floor(tonumber(t[2]) / 1000) end
@@ -132,4 +132,18 @@ async function busy(agent, days, token) {
 const sign = ref => crypto.createHmac("sha256", "gts-cancel:" + TOKEN()).update(ref).digest("hex").slice(0, 32);
 const signOk = (ref, sig) => { const a = Buffer.from(sign(ref)), b = Buffer.from(String(sig || "")); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 
-module.exports = { cmd, listBookings, configured, reserve, release, hold, unhold, HOLD_MS, saveBooking, getBooking, deleteBooking, busy, sign, signOk, blocks };
+// Times blocked by the office from /admin.html (lunch, meetings, days off). Each block claims the
+// same 30-minute fields a booking does, so the website stops offering those times instantly.
+async function saveBlock(k) {
+  await pipeline([["SET", "gts:block:" + k.id, JSON.stringify(k), "EX", String(KEEP)],
+                  ["ZADD", "gts:blocks", String(Date.parse(k.day + "T00:00:00Z") / 1000 + k.from * 3600), k.id]]);
+}
+async function listBlocks(limit = 300) {
+  const ids = await cmd("ZRANGEBYSCORE", "gts:blocks", String(Math.floor(Date.now() / 1000) - 86400), "+inf", "LIMIT", "0", String(limit));
+  if (!ids || !ids.length) return [];
+  return (await cmd("MGET", ...ids.map(i => "gts:block:" + i))).filter(Boolean).map(v => JSON.parse(v));
+}
+async function getBlock(id) { const v = await cmd("GET", "gts:block:" + id); return v ? JSON.parse(v) : null; }
+async function deleteBlock(id) { await pipeline([["DEL", "gts:block:" + id], ["ZREM", "gts:blocks", id]]); }
+
+module.exports = { saveBlock, listBlocks, getBlock, deleteBlock, cmd, listBookings, configured, reserve, release, hold, unhold, HOLD_MS, saveBooking, getBooking, deleteBooking, busy, sign, signOk, blocks };

@@ -1,5 +1,5 @@
 // POST /api/hold {agent, day, time, serviceId, token} -> holds that time for this visitor for a few
-// minutes while they fill in their details, so nobody else can pick it. {release: true} lets it go.
+// 60 seconds (first come, first served) while they fill in their details, so nobody else can pick it. {release: true} lets it go.
 const store = require("./_store");
 const gcal = require("./_gcal");
 const { SERVICES, getSettings, checkSlot, upcomingDays } = require("./_rules");
@@ -24,7 +24,7 @@ module.exports = async (req, res) => {
     catch (e) { console.error("freebusy failed", e && e.message); return res.status(503).json({ ok: false, error: "calendar_check" }); }
     if (cal.some(x => x.day === day && x.time < time + len && time < x.time + x.len)) return res.status(409).json({ ok: false, taken: true });
     if (!(await store.hold(ag.id, day, time, len, token))) return res.status(409).json({ ok: false, taken: true });
-    return res.status(200).json({ ok: true, minutes: store.HOLD_MS / 60000 });
+    return res.status(200).json({ ok: true, seconds: store.HOLD_MS / 1000 });
   } catch (e) {
     console.error("hold failed", e && e.message);
     return res.status(502).json({ ok: false, error: "store" });

@@ -379,8 +379,8 @@ const CONFIG = {
 let AGENTS = [{ id:"sachet", name:"Sachet Timilsina, EA", role:"IRS Enrolled Agent", hours:CONFIG.hours, daysOff:[] }];
 const SERVICES = [
   { id:"return", name:"Year-end tax return", mins:60, desc:"Individual and family returns, W-2, 1099, credits and deductions." },
-  { id:"business", name:"Self-employed and business", mins:90, desc:"Schedule C, LLCs, partnerships, bookkeeping review." },
-  { id:"consult", name:"Tax consultation", mins:30, desc:"Planning, questions, life changes, a second opinion." },
+  { id:"business", name:"Self-employed and business", mins:60, desc:"Schedule C, LLCs, partnerships, bookkeeping review." },
+  { id:"consult", name:"Tax consultation", mins:60, desc:"Planning, questions, life changes, a second opinion." },
   { id:"irs", name:"IRS notice help", mins:60, desc:"Letters, audits, payment plans and representation (EA)." }
 ];
 const BRING = [
@@ -411,7 +411,7 @@ const icons={return:'<path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2
 business:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/>',
 consult:'<path d="M21 12a8 8 0 01-11.5 7.2L4 20l1-4.6A8 8 0 1121 12z"/><path d="M9 11h.01M12 11h.01M15 11h.01"/>',
 irs:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'};
-$("#svcGrid").innerHTML=SERVICES.map(s=>`<div class="card reveal"><div class="ic">${ico(icons[s.id])}</div><h3>${esc(s.name)}</h3><p>${esc(s.desc)}</p><span class="dur">${s.mins}-minute appointment</span></div>`).join("");
+$("#svcGrid").innerHTML=SERVICES.map(s=>`<div class="card reveal"><div class="ic">${ico(icons[s.id])}</div><h3>${esc(s.name)}</h3><p>${esc(s.desc)}</p><span class="dur">${s.mins===60?"1-hour":s.mins+"-minute"} appointment</span></div>`).join("");
 $("#faqList").innerHTML=FAQ.map(([q,a])=>`<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("");
 $("#yr").textContent=new Date().getFullYear();
 
@@ -512,18 +512,20 @@ async function holdTime(){
   const want={day:st.day,time:st.time,service:st.service,agent:st.agent};
   try{const r=await fetch("/api/hold",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:want.agent,day:want.day,time:want.time,serviceId:want.service,token:TOKEN})});const j=await r.json().catch(()=>({}));
     if(st.day!==want.day||st.time!==want.time||st.service!==want.service)return; // they picked something else meanwhile
-    if(j.ok){st.held={...want,until:Date.now()+(j.minutes||7)*6e4};renderSummary();return}
-    if(j.taken){bookings.push({agent:want.agent,day:want.day,time:want.time,len:(SERVICES.find(x=>x.id===want.service)?.mins||60)/60});st.time=null;st.held=null;st.note="Sorry, someone else just took that time. Please choose another.";render();loadBusy();return}
+    if(j.ok){st.held={...want,until:Date.now()+(j.seconds||60)*1000};renderSummary();return}
+    if(j.taken){bookings.push({agent:want.agent,day:want.day,time:want.time,len:(SERVICES.find(x=>x.id===want.service)?.mins||60)/60});st.time=null;st.held=null;st.note="Someone else is booking that time right now. Please pick another time.";render();loadBusy();return}
     if(j.error==="calendar_check"){st.time=null;st.held=null;st.note="We couldn't check Sachet's calendar just now. Please try again in a moment, or call us.";render();return}
   }catch(e){}}
 function releaseHold(day){if(MODE==="email"&&day)fetch("/api/hold",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({agent:st.agent,day,token:TOKEN,release:true}),keepalive:true}).catch(()=>{})}
-setInterval(()=>{if(st.held&&!st.done&&document.visibilityState==="visible"&&st.held.until-Date.now()<2.5*6e4)holdTime()},30000);
+// 60-second countdown for the held time (first come, first served; it is not renewed)
+setInterval(()=>{const n=$("#holdLeft");if(!n||!st.held)return;const left=Math.ceil((st.held.until-Date.now())/1000);
+  if(left>0){n.textContent=left+" second"+(left===1?"":"s")}else{st.held.expired=true;renderSummary()}},1000);
 function opt(on,inner,attr,cls="opt"){return `<button type="button" class="${cls}" ${attr} aria-pressed="${on}">${inner}</button>`}
 const initials=n=>esc(n.replace(/,.*$/,"").split(/\s+/).map(w=>w[0]||"").join("").slice(0,2).toUpperCase());
 function render(){
   $("#agentStep").innerHTML=AGENTS.length===1?`<div class="who"><span class="av">${initials(AGENTS[0].name)}</span><div><b>${esc(AGENTS[0].name)}</b><span>${esc(AGENTS[0].role||"")}</span></div></div>`
     :`<div class="step"><h3>Who would you like to meet?</h3><div class="opts">${AGENTS.map(a=>opt(st.agent===a.id,`<span class="av" style="background:var(--deep)">${initials(a.name)}</span><b>${esc(a.name)}</b><span>${esc(a.role||"")}</span>`,`data-a="${esc(a.id)}"`)).join("")}</div></div>`;
-  $("#services2").innerHTML=SERVICES.map(s=>opt(st.service===s.id,`<b>${esc(s.name)}</b><span>${s.mins} minutes</span>`,`data-s="${s.id}"`)).join("");
+  $("#services2").innerHTML=SERVICES.map(s=>opt(st.service===s.id,`<b>${esc(s.name)}</b><span>${s.mins===60?"1 hour":s.mins+" minutes"}</span>`,`data-s="${s.id}"`)).join("");
   $("#days").innerHTML=calHTML();
   const ready=st.service&&st.day,sl=ready?slots(st.day):[];
   $("#times").innerHTML=sl.map(s=>`<button type="button" class="opt time" data-t="${s.t}" aria-pressed="${st.time===s.t}" ${s.off?"disabled":""}>${fmtTime(s.t)}</button>`).join("");
@@ -538,7 +540,7 @@ function renderSummary(){
   <ul class="next"><li>${MODE==="demo"?"Demo mode: this booking is saved in this browser only.":"A confirmation email is on its way to "+esc(b.email)+"."}</li><li>Sachet may call or email you before the day if anything is needed.</li><li>Need to change it? Reply to the confirmation email or call the office with your reference.${b.cancelUrl?` Or <a href="${esc(b.cancelUrl)}" style="color:inherit">cancel this booking</a>.`:""}</li></ul>
   ${UPLOAD.url?`<a class="upbtn" href="${esc(UPLOAD.url)}" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>${esc(UPLOAD.label)}</a>`:""}<a class="calbtn" href="${esc(gcal(b))}" target="_blank" rel="noopener">Add to Google Calendar →</a><button class="btn ghost" id="again" type="button">Book another</button></div>`;return}
   const sv=SERVICES.find(x=>x.id===st.service);
-  s.innerHTML=`<h3>Your appointment</h3><dl><dt>With</dt><dd>${esc(AG().name)}</dd><dt>Service</dt><dd>${sv?esc(sv.name):"Not chosen"}</dd><dt>Date</dt><dd>${st.day?esc(fmtDay(st.day)):"Not chosen"}</dd><dt>Time</dt><dd>${st.time!=null?fmtTime(st.time):"Not chosen"}</dd></dl><button class="btn" id="confirm" type="button" ${sv&&st.day&&st.time!=null&&!st.busy?"":"disabled"}>${st.busy?"Booking...":"Confirm booking"}</button>${st.held&&st.time!=null&&st.held.day===st.day&&st.held.time===st.time?`<p class="holdnote">We're holding this time for you while you fill in your details.</p>`:""}<p class="err" id="eSubmit" style="color:#ffd9d9"></p>`}
+  s.innerHTML=`<h3>Your appointment</h3><dl><dt>With</dt><dd>${esc(AG().name)}</dd><dt>Service</dt><dd>${sv?esc(sv.name):"Not chosen"}</dd><dt>Date</dt><dd>${st.day?esc(fmtDay(st.day)):"Not chosen"}</dd><dt>Time</dt><dd>${st.time!=null?fmtTime(st.time):"Not chosen"}</dd></dl><button class="btn" id="confirm" type="button" ${sv&&st.day&&st.time!=null&&!st.busy?"":"disabled"}>${st.busy?"Booking...":"Confirm booking"}</button>${st.held&&st.time!=null&&st.held.day===st.day&&st.held.time===st.time?(st.held.expired||st.held.until<=Date.now()?`<p class="holdnote">Your 60-second hold has ended. You can still confirm if nobody else has taken this time.</p>`:`<p class="holdnote" aria-live="off">This time is held for you for <b id="holdLeft">${Math.max(1,Math.ceil((st.held.until-Date.now())/1000))} seconds</b>. Confirm to keep it.</p>`):""}<p class="err" id="eSubmit" style="color:#ffd9d9"></p>`}
 function check(){
   const v={name:$("#fName").value.trim(),phone:$("#fPhone").value.trim(),email:$("#fEmail").value.trim()};
   const e={name:v.name.length<2?"Please enter your name.":"",phone:v.phone.replace(/\D/g,"").length<7?"Please enter a phone number we can reach you on.":"",email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)?"":"Please enter an email like name@example.com."};

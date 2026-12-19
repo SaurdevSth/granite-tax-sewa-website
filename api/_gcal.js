@@ -72,12 +72,54 @@ async function createEvent(b, agent, office) {
   return { calendarId: cal, eventId: j.id };
 }
 
+// a Busy event for time the office blocked in /admin.html
+async function createBlockEvent(k, agent) {
+  const cal = calFor(agent);
+  if (!configured() || !cal) return null;
+  const next = d => { const t = new Date(d + "T12:00:00Z"); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+  const body = {
+    summary: "Blocked" + (k.note ? ": " + k.note : ""),
+    description: `Blocked from the website admin (${k.id}). Removing the block in admin removes this event.`,
+    transparency: "opaque",
+    start: k.allDay ? { date: k.day } : { dateTime: local(k.day, k.from), timeZone: TZ() },
+    end: k.allDay ? { date: next(k.day) } : { dateTime: local(k.day, k.to), timeZone: TZ() },
+    reminders: { useDefault: false },
+    extendedProperties: { private: { gtsBlock: k.id } }
+  };
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events`, {
+    method: "POST", headers: { Authorization: "Bearer " + (await token()), "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("gcal insert: " + r.status + " " + ((j.error && j.error.message) || ""));
+  fbCache.delete(cal);
+  return { calendarId: cal, eventId: j.id };
+}
+
+// what is in the calendar over the next days, with whether each entry blocks the website (admin check)
+async function listEvents(agent, days = 30) {
+  const cal = calFor(agent);
+  if (!configured() || !cal) return { calendarId: cal, events: [] };
+  const q = new URLSearchParams({ timeMin: new Date(Date.now() - 36e5).toISOString(), timeMax: new Date(Date.now() + days * 864e5).toISOString(),
+    singleEvents: "true", orderBy: "startTime", maxResults: "250" });
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events?${q}`, { headers: { Authorization: "Bearer " + (await token()) } });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("gcal list: " + r.status + " " + ((j.error && j.error.message) || ""));
+  const events = (j.items || []).filter(e => e.status !== "cancelled").map(e => {
+    const allDay = !!(e.start && e.start.date), p = e.extendedProperties && e.extendedProperties.private || {};
+    const s = allDay ? null : localParts(Date.parse(e.start.dateTime)), en = allDay ? null : localParts(Date.parse(e.end.dateTime));
+    return { title: String(e.summary || "(no title)").slice(0, 120), allDay, day: allDay ? e.start.date : s.day, from: s ? s.time : null, to: en ? (en.day === s.day ? en.time : 24) : null,
+      free: e.transparency === "transparent", source: p.gtsRef ? "booking" : p.gtsBlock ? "block" : "manual" };
+  });
+  return { calendarId: cal, events };
+}
+
 async function deleteEvent(b) {
   if (!configured() || !b || !b.gcal || !b.gcal.eventId) return;
   const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(b.gcal.calendarId)}/events/${encodeURIComponent(b.gcal.eventId)}`, {
     method: "DELETE", headers: { Authorization: "Bearer " + (await token()) }
   });
   if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error("gcal delete: " + r.status);
+  fbCache.delete(b.gcal.calendarId);
 }
 
 // Busy times in the calendar (events marked Busy, including ones added by hand),
@@ -127,4 +169,4 @@ function issue() {
   if (!process.env.GOOGLE_CALENDAR_ID) return "GOOGLE_CALENDAR_ID is not set";
   return "";
 }
-module.exports = { configured, createEvent, deleteEvent, issue, busyBlocks, _localParts: localParts, _local: local };
+module.exports = { configured, createEvent, createBlockEvent, listEvents, deleteEvent, issue, busyBlocks, _localParts: localParts, _local: local };
